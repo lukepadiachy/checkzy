@@ -1,11 +1,11 @@
-import "@fontsource-variable/inter";
-import "@fontsource-variable/space-grotesk";
+import "@checkzy/ui/fonts";
 import "./index.css";
 
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { registerBackButton } from "./app/back-button";
+import { createBackStack } from "./app/back-stack";
 import { createContainer } from "./app/container";
 import { Providers } from "./app/providers";
 import { createAppRouter } from "./app/router";
@@ -17,15 +17,16 @@ if (rootElement === null) {
 
 const router = createAppRouter();
 const container = createContainer();
+const backStack = createBackStack();
 
-registerBackButton(router).catch((error: unknown) => {
+registerBackButton(router, backStack).catch((error: unknown) => {
   // The app still works without the bridge; the system back gesture then closes it.
   console.error("Android back-button bridge failed to register", error);
 });
 
 createRoot(rootElement).render(
   <StrictMode>
-    <Providers container={container}>
+    <Providers container={container} backStack={backStack}>
       <RouterProvider router={router} />
     </Providers>
   </StrictMode>,

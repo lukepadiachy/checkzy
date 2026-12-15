@@ -1,79 +1,49 @@
+import { HomeIcon, ListIcon, RecurringIcon, SettingsIcon, type IconComponent } from "@checkzy/ui";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
 
 type Tab = {
   to: "/" | "/transactions" | "/subscriptions" | "/settings";
   label: string;
-  icon: ReactNode;
+  /**
+   * The label with soft hyphens (U+00AD) at syllable breaks. Invisible normally; at the
+   * largest font sizes the label breaks there with a hyphen instead of mid-syllable.
+   * (Android WebView has no hyphenation dictionary, so CSS hyphens:auto does nothing.)
+   */
+  visibleLabel: string;
+  Icon: IconComponent;
 };
 
-const ICON_PROPS = {
-  width: 24,
-  height: 24,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 2,
-  strokeLinecap: "round",
-  strokeLinejoin: "round",
-  "aria-hidden": true,
-} as const;
-
 const TABS: readonly Tab[] = [
-  {
-    to: "/",
-    label: "Home",
-    icon: (
-      <svg {...ICON_PROPS}>
-        <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
-      </svg>
-    ),
-  },
-  {
-    to: "/transactions",
-    label: "Transactions",
-    icon: (
-      <svg {...ICON_PROPS}>
-        <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
-      </svg>
-    ),
-  },
-  {
-    to: "/subscriptions",
-    label: "Subscriptions",
-    icon: (
-      <svg {...ICON_PROPS}>
-        <path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" />
-      </svg>
-    ),
-  },
-  {
-    to: "/settings",
-    label: "Settings",
-    icon: (
-      <svg {...ICON_PROPS}>
-        <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
-      </svg>
-    ),
-  },
+  { to: "/", label: "Home", visibleLabel: "Home", Icon: HomeIcon },
+  { to: "/transactions", label: "Transactions", visibleLabel: "Trans\u00ADactions", Icon: ListIcon },
+  { to: "/subscriptions", label: "Subscriptions", visibleLabel: "Sub\u00ADscrip\u00ADtions", Icon: RecurringIcon },
+  { to: "/settings", label: "Settings", visibleLabel: "Set\u00ADtings", Icon: SettingsIcon },
 ];
 
+/**
+ * Bottom navigation (tokens board "Bottom nav"). The active tab gets the teal pill and
+ * aria-current="page"; a tab stays active on its child screens (Transactions on a detail).
+ * Labels wrap at soft hyphens at large font sizes rather than being cut off.
+ */
 export function BottomNav() {
   return (
-    <nav aria-label="Main" className="sticky bottom-0 border-t border-line bg-surface pb-safe">
+    <nav aria-label="Main" className="sticky bottom-0 z-30 border-t border-line bg-surface px-safe pb-safe">
       <ul className="grid grid-cols-4">
-        {TABS.map((tab) => (
-          <li key={tab.to}>
+        {TABS.map(({ to, label, visibleLabel, Icon }) => (
+          <li key={to} className="flex">
             <Link
-              to={tab.to}
-              activeOptions={{ exact: true }}
-              className="group flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-meta text-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-              activeProps={{ className: "font-semibold text-primary", "aria-current": "page" }}
+              to={to}
+              aria-label={label}
+              activeOptions={{ exact: to === "/" }}
+              className="group flex min-h-16 flex-1 flex-col items-center justify-start gap-1 pt-2 pb-2 text-center text-caption font-medium tracking-tight text-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+              activeProps={{ className: "font-bold text-primary", "aria-current": "page" }}
             >
-              <span className="flex h-8 w-14 items-center justify-center rounded-full group-aria-[current=page]:bg-primary-soft">
-                {tab.icon}
+              <span className="flex h-8 w-16 shrink-0 items-center justify-center rounded-full group-aria-[current=page]:bg-primary-soft">
+                <Icon aria-hidden="true" className="size-6" />
               </span>
-              {tab.label}
+              <span aria-hidden="true" className="max-w-full [overflow-wrap:anywhere]">
+                {visibleLabel}
+              </span>
             </Link>
           </li>
         ))}

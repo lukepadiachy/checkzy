@@ -2,7 +2,7 @@ import { Button } from "@checkzy/ui";
 
 export function HomeScreen() {
   return (
-    <section aria-labelledby="home-title" className="flex min-h-full flex-col justify-center gap-8 px-6 py-12">
+    <section aria-labelledby="home-title" className="flex flex-1 flex-col justify-center gap-8 px-6 py-12">
       <div className="flex flex-col gap-3">
         <h1 id="home-title" className="font-display text-money-xl font-bold tracking-tight text-primary">
           Checkzy
