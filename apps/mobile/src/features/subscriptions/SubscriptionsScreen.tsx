@@ -1,10 +1,19 @@
+import { Card, RecurringIcon, ScreenHeader } from "@checkzy/ui";
+
+/** Shell placeholder (14 Subscriptions header). The debit order hunter arrives in CHE-9. */
 export function SubscriptionsScreen() {
   return (
-    <section aria-labelledby="subscriptions-title" className="flex flex-col gap-2 px-6 py-8">
-      <h1 id="subscriptions-title" className="font-display text-title font-bold text-text">
-        Subscriptions
-      </h1>
-      <p className="text-body text-muted">Coming in CHE-9.</p>
-    </section>
+    <div className="flex flex-col">
+      <ScreenHeader title="Subscriptions" subtitle="and debit orders, found in your statements" />
+      <div className="px-4">
+        <Card className="flex flex-col items-start gap-2 p-4">
+          <RecurringIcon aria-hidden="true" className="size-6 text-primary" />
+          <p className="text-heading font-bold">Nothing to show yet</p>
+          <p className="text-body text-muted">
+            Import a statement and Checkzy lists your subscriptions and debit orders here. Coming in CHE-9.
+          </p>
+        </Card>
+      </div>
+    </div>
   );
 }

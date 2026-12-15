@@ -1,40 +1,85 @@
 import { App } from "@capacitor/app";
 import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
+import type { BackStack } from "./back-stack";
 import type { AppRouter } from "./router";
 
-export type BackAction = "history-back" | "go-home" | "exit";
+export type BackAction = "close-overlay" | "history-back" | "go-home" | "exit";
 
-const HOME_PATH = "/";
+export const HOME_PATH = "/";
+
+export type BackState = {
+  /** A sheet or dialog is registered on the back stack. */
+  overlayOpen: boolean;
+  pathname: string;
+  /** From Capacitor's backButton event: the WebView has history to go back to. */
+  canGoBack: boolean;
+};
 
 /**
- * Android back button: go back through history, fall back to Home, and only exit from
- * Home, so the user is never trapped. Open sheets/dialogs will close first once they exist.
+ * Android back button priority: (a) close the open sheet/dialog and stay on the screen,
+ * (b) go back through history, falling back to Home on a cold-started deep screen,
+ * (c) exit only from Home with nothing open, so the user is never trapped.
  */
-export function decideBackAction(pathname: string, canGoBack: boolean): BackAction {
+export function decideBackAction({ overlayOpen, pathname, canGoBack }: BackState): BackAction {
+  if (overlayOpen) return "close-overlay";
   if (pathname === HOME_PATH) return "exit";
   return canGoBack ? "history-back" : "go-home";
 }
 
+/** Everything the handler touches, injected so all paths are unit-tested with fakes. */
+export interface BackButtonDeps {
+  backStack: BackStack;
+  currentPath: () => string;
+  historyBack: () => void;
+  goHome: () => void;
+  exitApp: () => void;
+}
+
+/** Decides and performs one back press. Returns what it did. */
+export function handleBackPress(canGoBack: boolean, deps: BackButtonDeps): BackAction {
+  const action = decideBackAction({
+    overlayOpen: deps.backStack.size > 0,
+    pathname: deps.currentPath(),
+    canGoBack,
+  });
+  switch (action) {
+    case "close-overlay":
+      deps.backStack.handleBack();
+      return action;
+    case "history-back":
+      deps.historyBack();
+      return action;
+    case "go-home":
+      deps.goHome();
+      return action;
+    case "exit":
+      deps.exitApp();
+      return action;
+    default: {
+      const unhandled: never = action;
+      throw new Error(`Unhandled back action: ${String(unhandled)}`);
+    }
+  }
+}
+
 /** Registers the native listener. No-op in the browser, where the browser owns "back". */
-export async function registerBackButton(router: AppRouter): Promise<PluginListenerHandle | null> {
+export async function registerBackButton(router: AppRouter, backStack: BackStack): Promise<PluginListenerHandle | null> {
   if (!Capacitor.isNativePlatform()) return null;
 
+  const deps: BackButtonDeps = {
+    backStack,
+    currentPath: () => router.state.location.pathname,
+    historyBack: () => {
+      router.history.back();
+    },
+    goHome: () => {
+      void router.navigate({ to: HOME_PATH });
+    },
+    exitApp: () => {
+      void App.exitApp();
+    },
+  };
   return App.addListener("backButton", ({ canGoBack }) => {
-    const action = decideBackAction(router.state.location.pathname, canGoBack);
-    switch (action) {
-      case "history-back":
-        router.history.back();
-        return;
-      case "go-home":
-        void router.navigate({ to: HOME_PATH });
-        return;
-      case "exit":
-        void App.exitApp();
-        return;
-      default: {
-        const unhandled: never = action;
-        throw new Error(`Unhandled back action: ${String(unhandled)}`);
-      }
-    }
+    handleBackPress(canGoBack, deps);
   });
 }
