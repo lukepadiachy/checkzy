@@ -1,6 +1,9 @@
-# Checkzy CI/CD (docs/idea.md §9, switched to pnpm + Turborepo per architecture.md D16).
-# Not connected yet: Bitrise setup, signing and Play deploy are CHE-2.
-# Before the first run, confirm the stack ID and step versions in the Bitrise editor.
+# Checkzy release pipeline (docs/architecture.md D16). Bitrise is release-only:
+# a push to main builds a signed AAB and ships it to the Play internal track.
+# PR checks (validate/web/android) run on GitHub Actions: .github/workflows/pr.yml.
+# Before the first run, confirm the stack ID and step versions in the Bitrise
+# editor, and add the upload keystore (Code Signing) and the Play service
+# account (BITRISEIO_GOOGLE_PLAY_SERVICE_ACCOUNT_URL). Never commit either.
 format_version: "13"
 default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
 project_type: other   # React web app wrapped with Capacitor
@@ -17,12 +20,6 @@ meta:
     machine_type_id: standard
 
 trigger_map:
-  - pull_request_source_branch: "*"
-    pull_request_target_branch: develop
-    workflow: pr
-  - pull_request_source_branch: develop
-    pull_request_target_branch: main
-    workflow: pr
   - push_branch: main
     workflow: release
 
@@ -62,7 +59,7 @@ step_bundles:
   web-checks:
     steps:
       - script@1:
-          title: Lint (incl. architecture rules), typecheck, unit tests, web build, Capacitor sync
+          title: Lint, typecheck, tests, web build, Capacitor sync (re-run so a release never ships untested code)
           inputs:
             - content: |-
                 set -euxo pipefail
@@ -78,19 +75,6 @@ step_bundles:
             - module: $MODULE
 
 workflows:
-  pr:
-    steps:
-      - bundle::setup: {}
-      - bundle::web-checks: {}
-      - android-build@1:
-          inputs:
-            - project_location: $PROJECT_LOCATION
-            - module: $MODULE
-            - variant: debug
-            - build_type: apk
-      - save-gradle-cache@1: {}
-      - deploy-to-bitrise-io@2: {}      # installable debug APK on the build page
-
   release:
     steps:
       - bundle::setup: {}
