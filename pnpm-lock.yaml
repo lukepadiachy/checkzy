@@ -181,6 +181,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  jeep-sqlite>sql.js: 1.11.0
+
 importers:
 
   .:
@@ -348,7 +351,7 @@ importers:
         version: link:../core
       drizzle-orm:
         specifier: 0.45.4
-        version: 0.45.4(sql.js@1.17.0)
+        version: 0.45.4(sql.js@1.11.0)
     devDependencies:
       '@checkzy/config':
         specifier: workspace:*
@@ -2912,8 +2915,8 @@ packages:
     resolution: {integrity: sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg==}
     engines: {node: '>= 10.x'}
 
-  sql.js@1.17.0:
-    resolution: {integrity: sha512-HNdo5+2eSTEm7iLcfXUd2mjZX3Oe+5mJ0uDgIpirS7gSLHhZIw9kWDWxNcDVeFGEIBxJlkgo525g0CZJoH8GgA==}
+  sql.js@1.11.0:
+    resolution: {integrity: sha512-GsLUDU3vhOo14Pd5ME0y2te49JQyby6HuoCuadevEV+CGgTUjmYRrm7B7lhRyzOgrmcWmspUfyjNb6sOAEqdsA==}
 
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
@@ -4555,9 +4558,9 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.16
 
-  drizzle-orm@0.45.4(sql.js@1.17.0):
+  drizzle-orm@0.45.4(sql.js@1.11.0):
     optionalDependencies:
-      sql.js: 1.17.0
+      sql.js: 1.11.0
 
   electron-to-chromium@1.5.506: {}
 
@@ -4914,7 +4917,7 @@ snapshots:
       browser-fs-access: 0.35.0
       jszip: 3.10.2
       localforage: 1.10.0
-      sql.js: 1.17.0
+      sql.js: 1.11.0
 
   jiti@2.7.0: {}
 
@@ -5390,7 +5393,7 @@ snapshots:
 
   split2@4.2.0: {}
 
-  sql.js@1.17.0: {}
+  sql.js@1.11.0: {}
 
   std-env@4.3.0: {}
 

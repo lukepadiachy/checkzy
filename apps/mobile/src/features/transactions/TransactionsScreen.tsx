@@ -2,6 +2,7 @@ import type { Transaction } from "@checkzy/core";
 import { Amount, Button, Card, formatRand, ListIcon, ListRow, RowList, ScreenHeader } from "@checkzy/ui";
 import { Link } from "@tanstack/react-router";
 import { useContainer } from "../../app/container-context";
+import { useTimeToReady } from "../../app/perf-log";
 import { findCategory } from "./categories";
 import { formatDay } from "./format-day";
 import { useTransactionPages } from "./queries";
@@ -34,6 +35,7 @@ function groupByDay(transactions: readonly Transaction[], today: Date): DayGroup
 export function TransactionsScreen() {
   const { clock } = useContainer();
   const query = useTransactionPages();
+  useTimeToReady("Transactions screen: mount to rows", query.isSuccess);
 
   return (
     <div className="flex flex-col">

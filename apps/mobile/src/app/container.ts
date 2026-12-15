@@ -8,7 +8,7 @@ import type {
 } from "@checkzy/core";
 import { createStore, openCapacitorSqlite, type SqliteDriver } from "@checkzy/db";
 import { Capacitor } from "@capacitor/core";
-import { DEV_TOOLS } from "./flags";
+import { recordTiming } from "./perf-log";
 import { startWebSqlite } from "./web-sqlite";
 
 /**
@@ -47,9 +47,8 @@ async function openAppDatabase(): Promise<SqliteDriver> {
 
 export function createContainer(overrides: Partial<Container> = {}): Container {
   const store = createStore(openAppDatabase, {
-    onReady: ({ openMs, applied }) => {
-      if (!DEV_TOOLS) return;
-      console.info(`[checkzy-perf] database open + migrate: ${openMs.toFixed(1)} ms (applied: ${applied.join(", ") || "none"})`);
+    onReady: ({ openMs }) => {
+      recordTiming("Database open (key, SQLCipher, migrations)", openMs);
     },
   });
   return { clock: systemClock, ...store, ...overrides };

@@ -2,10 +2,26 @@ import { Button, Card } from "@checkzy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useContainer } from "../container-context";
+import { perfEntries } from "../perf-log";
 import { formatTiming, runQueryTimings, type QueryTiming } from "./query-timings";
 import { DEV_SETTING_KEYS, loadFiveYearHistory, loadReadableSample } from "./seed";
 
 const LOG_PREFIX = "[checkzy-perf]";
+
+/** Timings recorded while the app ran (perf-log.ts), oldest first. */
+function PerfEntries() {
+  const entries = perfEntries();
+  if (entries.length === 0) return null;
+  return (
+    <ul aria-label="Recorded timings" className="flex flex-col gap-1 text-caption">
+      {entries.map((entry, index) => (
+        <li key={`${entry.name}-${String(index)}`}>
+          {entry.name}: <span className="tabular-nums">{entry.ms.toFixed(1)} ms</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * Developer tools (CHE-4), shown on Settings only when flags.devTools is on: load fake data
@@ -101,6 +117,7 @@ export function DevToolsPanel() {
       <p role="status" className="text-meta">
         {busy !== null && message === null ? `${busy}…` : message}
       </p>
+      <PerfEntries />
       {timings.length > 0 ? (
         <table className="w-full text-left text-caption">
           <caption className="sr-only">Query timings in milliseconds</caption>
