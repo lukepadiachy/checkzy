@@ -14,7 +14,7 @@ Capacitor 8 (Android first) · React 19 + TypeScript (strict) + Vite · pnpm wor
 Tailwind v4 + `@checkzy/ui` (Radix primitives) · TanStack Router + TanStack Query · Zustand (UI state only) ·
 SQLite (`@capacitor-community/sqlite`, SQLCipher) + Drizzle · pdfjs-dist in a Web Worker ·
 LiteRT-LM (Kotlin) in the `@checkzy/capacitor-ai` plugin, Gemma 4 E2B / Gemma 3 1B / EmbeddingGemma 2 ·
-Vitest + React Testing Library · Maestro E2E · Bitrise CI.
+Vitest + React Testing Library · Maestro E2E · GitHub Actions (PR checks) + Bitrise (release only) · Lefthook git hooks.
 
 ## Which agent does what
 
@@ -32,7 +32,8 @@ pnpm workspace + Turborepo (`pnpm-workspace.yaml`: `apps/*`, `packages/*`). Matc
 - `packages/ui`: brand tokens (light + dark CSS variables mapped to a Tailwind v4 `@theme`), components, `formatRand`.
 - `packages/config`: shared strict tsconfig, ESLint flat config (typescript-eslint strict type-checked), Vitest preset.
 - Stubs filled by later tickets: `statement-parsers` (CHE-6), `categorisation` (CHE-6/CHE-8), `db` (CHE-4), `ai` and `capacitor-ai` (CHE-11).
-- Root: `.dependency-cruiser.cjs` (layer rules), `turbo.json`, `bitrise.yml` (wired up in CHE-2).
+- Root: `.dependency-cruiser.cjs` (layer rules), `turbo.json`, `lefthook.yml` (git hooks), `bitrise.yml` (release only).
+- `.github/`: `workflows/pr.yml` (PR checks), `dependabot.yml`, `pull_request_template.md`. `tools/git/`: branch and commit-message rules used by the hooks and CI.
 
 ## Commands
 
@@ -41,7 +42,7 @@ Android builds need **JDK 21**: `export JAVA_HOME="$(/usr/libexec/java_home -v 2
 
 | What | Command |
 |---|---|
-| Install | `pnpm install` |
+| Install (also installs the git hooks) | `pnpm install` |
 | Dev server (browser) | `pnpm dev` (http://localhost:5173) |
 | Tests | `pnpm test` |
 | Lint (architecture rules + ESLint) | `pnpm lint` (arch rules only: `pnpm check:arch`) |
@@ -69,8 +70,15 @@ Branches: **`feature → develop → main`**.
   - ❌ `feat/CHE-123-import`, `feature/che-123`, `feat/che-123_import`
 - Open the PR **into `develop`**. Follow the `pr-template` skill: include the ticket id in the PR title, use no emojis, and paste evidence from real local testing (device or emulator, plus test output).
 - After merging into `develop`, **delete the feature branch** (locally and on the remote).
-- `develop → main` only through a release PR. `main` is what Bitrise ships to the Play internal track.
+- `develop → main` only through a release PR (or a `hotfix/che-123-description` branch). `main` is what Bitrise ships to the Play internal track.
 - Commit messages start with the uppercase ticket id: `CHE-123: parse Capitec transaction rows`.
+- **PR checks** (GitHub Actions, `.github/workflows/pr.yml`) are required by the GitHub rulesets on `main` and `develop` (D20):
+  `validate` (branch name for the target, `CHE-n` in the PR title), `web` (`turbo run lint typecheck test build`),
+  `android` (`pnpm android:sync` + `assembleDebug`; the debug APK is attached to the run as `checkzy-debug-apk`).
+  The branch must be up to date with its target; no force pushes; 0 approvals (solo dev).
+- **Local hooks** (Lefthook, installed by `pnpm install`): pre-commit runs ESLint on staged TS/TSX files; commit-msg
+  enforces `CHE-n: `; pre-push blocks pushes to `main`/`develop` and bad branch names, then runs `turbo run typecheck test`.
+  Don't bypass them with `--no-verify`/`LEFTHOOK=0` except in an emergency; CI enforces the same rules anyway.
 - Never commit real bank statements, keystores, `.env` files or model files. Parser fixtures are redacted.
 
 ## Feature flags

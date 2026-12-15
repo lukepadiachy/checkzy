@@ -1,0 +1,26 @@
+# Local git hooks (docs/architecture.md D20). Installed by `pnpm install`
+# (root "prepare" script). They are a convenience that fails fast on your
+# machine; the GitHub rulesets and PR checks are the real enforcement.
+# Skip once in an emergency: LEFTHOOK=0 git commit ...
+# Docs: https://lefthook.dev/configuration/
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: eslint
+      glob: "*.{ts,tsx}"
+      run: tools/git/eslint-staged.sh {staged_files}
+
+commit-msg:
+  jobs:
+    - name: ticket-id
+      run: tools/git/check-commit-msg.sh {1}
+
+pre-push:
+  piped: true # stop at the first failure: branch rules before the slower checks
+  jobs:
+    - name: branch-rules
+      run: tools/git/check-push-refs.sh
+      use_stdin: true
+    - name: typecheck-and-test
+      run: pnpm turbo run typecheck test
