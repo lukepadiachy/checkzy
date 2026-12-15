@@ -4,6 +4,10 @@ const config: CapacitorConfig = {
   appId: "za.co.checkzy.app",
   appName: "Checkzy",
   webDir: "dist",
+  // Capacitor's default ("debug") logs every plugin call's arguments and results to logcat in
+  // debug builds: that would include the database passphrase (setEncryptionSecret) and every
+  // query's financial data. Nothing is logged in any build. Debug the WebView via chrome://inspect.
+  loggingBehavior: "none",
   android: {
     // Financial app: never load http content into the WebView.
     allowMixedContent: false,
