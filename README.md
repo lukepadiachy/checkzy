@@ -2,6 +2,8 @@
   <img src="docs/images/cover.png" alt="Checkzy: check where your money goes" width="100%">
 </p>
 
+<img src="docs/images/app-icon-512.png" alt="Checkzy app icon" width="96">
+
 # checkzy
 
 **Check where your money goes.** Checkzy is a South African personal-finance app.
@@ -24,7 +26,7 @@ Even the optional AI runs on the device.
 |:---:|:---:|:---:|:---:|
 | <img src="docs/design-screens/09-home-light.png" width="190" alt="Home dashboard"> | <img src="docs/design-screens/14-subscriptions-light.png" width="190" alt="Subscriptions and debit orders"> | <img src="docs/design-screens/07-import-result.png" width="190" alt="Import result"> | <img src="docs/design-screens/11-transactions.png" width="190" alt="Transactions list"> |
 
-These are the v1 designs. All 19 screens are in [`docs/design-screens/`](docs/design-screens).
+These are the v1 designs. All 19 screens, plus the app icon and splash screen, are in [`docs/design-screens/`](docs/design-screens).
 
 <details>
 <summary>The app running today (Android emulator)</summary>
