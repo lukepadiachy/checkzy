@@ -89,7 +89,7 @@ avdmanager create avd -n checkzy -d pixel_8 \
 ### 4. Check everything before a pull request
 
 ```bash
-pnpm turbo run lint typecheck test build   # the same checks CI runs
+pnpm turbo run lint typecheck test build   # the same checks the PR's web job runs
 ```
 
 ---
@@ -132,8 +132,10 @@ The full reasoning behind every choice is in [`docs/architecture.md`](docs/archi
 1. Pick a ticket from the Jira board (`CHE-123`).
 2. Branch from `develop`: `feat/che-123-short-description` (ticket id in lowercase).
 3. Commit with the ticket id: `CHE-123: what changed`.
-4. Open a pull request into `develop`. Checks must pass and the branch is deleted after merge.
-5. `develop` goes to `main` through a release PR, and `main` ships to Google Play's internal testing track.
+4. Open a pull request into `develop` with the ticket id in the title. Three checks must pass: `validate` (branch and title rules), `web` (lint, typecheck, tests, build) and `android` (debug APK, downloadable from the run). The branch is deleted after merge.
+5. `develop` goes to `main` through a release PR, and Bitrise ships `main` to Google Play's internal testing track.
+
+`pnpm install` also sets up git hooks ([Lefthook](https://lefthook.dev)) that catch the same mistakes before they reach GitHub: ESLint on the files you commit, the `CHE-123: ` commit message format, and on push the branch name, typecheck and tests. `main` and `develop` can't be pushed to directly.
 
 The project rules (stack, architecture, definition of done) live in [`CLAUDE.md`](CLAUDE.md).
 

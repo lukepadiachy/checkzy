@@ -38,7 +38,7 @@ needs checking against a real build, it's marked **verify**.
 | D13 | Unit and component tests | **Vitest + React Testing Library + jsdom**. Parser tests use **redacted real Capitec statements** as fixtures. | Vitest runs on Vite's own config, which keeps it fast in a Vite monorepo. RTL tests behaviour, not implementation. | Jest (separate transform pipeline) | [Vitest + RTL setup](https://www.robinwieruch.de/vitest-react-testing-library/) · [How to test React apps 2026](https://scrimba.com/articles/how-to-test-react-apps-2026/) |
 | D14 | End-to-end tests | **Maestro** YAML flows run against the debug APK on the emulator and the real phone (import → dashboard → subscriptions) | Simple YAML and command-line driven, it fits CLI-only development. The vendor lists Capacitor support (**verify** in a spike that WebView elements are reachable; fall back to Appium + chromedriver if not). | Playwright alone (its WebKit/Chromium is not the Capacitor WebView: no bridge or plugins); Detox (React Native only) | [Maestro README](https://raw.githubusercontent.com/mobile-dev-inc/maestro/main/README.md) · [Maestro frameworks list *(vendor)*](https://maestro.dev/insights/best-mobile-app-testing-frameworks) · [Capacitor E2E caveats](https://unpkg.com/@capgo/capgo-skills@1.2.1/skills/capacitor-testing/references/e2e.md) · [Maestro on real Android devices (AWS)](https://aws.amazon.com/blogs/devops/run-maestro-tests-on-real-android-devices-using-aws-device-farm/) |
 | D15 | Enforcing architecture | **dependency-cruiser** rules in CI (e.g. `core` can't import React, Capacitor or Drizzle) + ESLint (typescript-eslint, strict) | Clean architecture only lasts if the build enforces it | Convention only | [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) · [typescript-eslint](https://typescript-eslint.io/) |
-| D16 | CI/CD | **Bitrise** (pipeline in `idea.md` §9) switched to **pnpm + `turbo run lint test build`**, with Turborepo's cache saved between builds | Already chosen. Turborepo cuts CI time by skipping packages that didn't change. | — | [Bitrise steplib](https://github.com/bitrise-io/bitrise-steplib) |
+| D16 | CI/CD | **GitHub Actions for PR checks** (`.github/workflows/pr.yml`: required jobs `validate`, `web`, `android`), **Bitrise release-only** (`bitrise.yml`: push to `main` builds a signed AAB and deploys it to the Play internal track). Both use **pnpm + Turborepo** (`turbo run lint typecheck test build`), with the pnpm store, Turborepo and Gradle caches saved between runs. | Standard GitHub-hosted runners are **free and unlimited for public repositories**, so PR checks cost nothing and run in parallel on every push. Bitrise's free Hobby plan has a monthly credit allowance, so spending it only on releases keeps it for what Bitrise is best at: Android code signing and Play deployment without keystores in GitHub. The PR checks report as GitHub status checks, which rulesets can require (D20). Turborepo skips packages that didn't change. | Bitrise for PRs too (burns Hobby credits on every push; was the original plan); GitHub Actions for releases too (would need the upload keystore and Play key as GitHub secrets; possible later) | [GitHub Actions billing (free for public repos)](https://docs.github.com/en/billing/concepts/product-billing/github-actions) · [Bitrise Hobby plan](https://bitrise.io/hobby-plan) · [Bitrise steplib](https://github.com/bitrise-io/bitrise-steplib) · [Security hardening for GitHub Actions (script injection)](https://docs.github.com/en/actions/reference/security/secure-use) |
 
 ## 3. Architecture style: Clean Architecture, by feature, offline-first
 
@@ -179,10 +179,13 @@ checkzy/
 │   │                                   #   Radix-based components, money formatting (R1 240.50)
 │   └── config/                         # shared tsconfig, eslint, vitest, dependency-cruiser presets
 ├── tools/
+│   ├── git/                            # branch/commit rules shared by Lefthook and the PR `validate` job
 │   └── eval/                           # Mac-mini only: Ollama prompt evals vs labelled CSV (gitignored data)
 ├── e2e/
 │   └── maestro/                        # import.yaml, subscriptions.yaml, …
-├── bitrise.yml                         # pnpm + turbo; pr + release workflows
+├── .github/                            # PR checks workflow (validate/web/android), Dependabot, PR template
+├── bitrise.yml                         # release only: signed AAB to the Play internal track (D16)
+├── lefthook.yml                        # local git hooks (D20)
 ├── turbo.json
 ├── pnpm-workspace.yaml                 # apps/*, packages/*
 ├── .dependency-cruiser.cjs             # layer rules (see below)
@@ -209,9 +212,10 @@ pnpm --filter mobile exec cap sync android  # after plugin changes
 maestro test e2e/maestro
 ```
 
-Bitrise change from `idea.md` §9: replace the `npm` steps with
-`corepack enable && pnpm i --frozen-lockfile`, then
-`pnpm turbo run lint test build`, then `pnpm --filter mobile exec cap sync android`.
+CI change from `idea.md` §9 (D16): every PR runs `corepack enable && pnpm i --frozen-lockfile`,
+then `pnpm turbo run lint typecheck test build` (`web` job) and `pnpm android:sync` +
+`./gradlew assembleDebug` (`android` job) on GitHub Actions. Bitrise runs the same steps on
+`main` only, then signs the AAB and deploys it to the Play internal track.
 
 ## 7. Spikes to run before the full build (about 1 week)
 
@@ -269,7 +273,7 @@ security or on-device AI, which is where this app's risk is.
   Drizzle on both Android and the web** (D7).
 - §7: the embedding step is **EmbeddingGemma 2 (270M) via LiteRT-LM** on
   Android, and Transformers.js only on the web (D10).
-- §9: Bitrise uses **pnpm + Turborepo** (D16).
+- §9: CI uses **pnpm + Turborepo**; PR checks moved to **GitHub Actions** and Bitrise is release-only (D16).
 
 ## 10. Delivery: Jira, branches and feature flags
 
@@ -278,10 +282,13 @@ security or on-device AI, which is where this app's risk is.
 | D17 | **Jira:** a company-managed Scrum project **Checkzy, key `CHE`**, shown on one **"Personal Projects"** Scrum board (filter `project in (CHE, …)`). Checkzy gets its own swimlane and quick filter. | Jira derives ticket ids from the project key, so `CHE-123` needs its own project. A multi-project board gives one place for every personal project, and each future project gets its own key. Company-managed is required because team-managed projects allow only their single built-in board. | Using SCRUM/"Yiachy" for everything (ids would be `SCRUM-n`); a team-managed CHE project (can't join a shared board) |
 | D18 | **Git:** `feature → develop → main`. Branch off `develop` as `feat/{ticket-id}-{description}` with a **lowercase** id (`feat/che-123-import-capitec-statement`). Delete after merging to `develop`. Release PRs go `develop → main`. | Clean history, ticket traceability from branch to PR to Jira (Jira links branches whose names contain the key), and `main` always equals what Bitrise shipped | Trunk-based development (fine later, but a release branch suits Play-track releases); GitFlow release/hotfix branches (more ceremony than a solo project needs) |
 | D19 | **Feature flags:** local, typed, build-time flags (`apps/mobile/src/app/flags.ts`) for `ai` and `ask` | No backend or accounts, and nothing leaves the phone | **LaunchDarkly:** its SDK makes network calls and sends device context to a third party, which breaks the privacy promise and costs money for no v1 benefit. Revisit if a backend ever exists. |
+| D20 | **Branch rules:** GitHub **rulesets** on `main` and `develop`: pull request required, required status checks `validate`, `web`, `android`, branch must be up to date before merging, no force pushes, no deletion, **0 required approvals**. `main` accepts PRs only from `develop` (release) or `hotfix/che-<id>-<desc>`; `develop` only from `feat/che-<id>-<desc>` (and `dependabot/*`), checked by the `validate` job (`tools/git/check-branch.sh`). PR titles need a `CHE-<n>` id. **Lefthook** local hooks: ESLint on staged files (pre-commit), `CHE-<n>: ` commit subjects (commit-msg), branch rules plus `turbo run typecheck test` (pre-push). | Rulesets are the real enforcement: they apply on GitHub whatever happens locally, and required checks block a red or stale branch from merging. Approvals stay at 0 because a solo developer can't approve their own PR, so requiring one would block every merge. Rulesets can't restrict the *source* branch of a PR, so the `validate` check does that. Lefthook catches the same mistakes in seconds on the laptop; it is a convenience (`LEFTHOOK=0` skips it), not a guarantee. | Classic branch protection (one rule per branch, less flexible, rulesets supersede it); Husky + lint-staged (two tools and Node-only; Lefthook is one fast binary with parallel jobs); hooks as the only enforcement (trivially skipped with `--no-verify`) |
 
 - **Set up 2026-12-15:** [Personal Projects board](https://lukepadiachy.atlassian.net/jira/software/c/projects/CHE/boards/3/backlog) (board 3, filter 10002 `project in (CHE)`, swimlanes = Spaces, quick filter Checkzy).
 - Rules live in the project [`CLAUDE.md`](../CLAUDE.md). The v1 ticket breakdown
   (12 tickets: 4 setup + 8 features, each with UI and logic, design deep links
   and "Test it" criteria) is in [`tickets.md`](./tickets.md).
+- D20 sources: [Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) ·
+  [Lefthook configuration](https://lefthook.dev/configuration/)
 - [Jira branch/commit linking](https://support.atlassian.com/jira-software-cloud/docs/reference-issues-in-your-development-work/) ·
   [Team- vs company-managed projects](https://support.atlassian.com/jira-software-cloud/docs/what-are-team-managed-and-company-managed-projects/)
