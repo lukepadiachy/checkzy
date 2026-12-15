@@ -71,7 +71,7 @@ pnpm dev                 # open http://localhost:5173
 
 ```bash
 # Java 21 for Android builds (falls back to Homebrew's JDK if macOS can't find one)
-export JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null || echo /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home)"
+export JAVA_HOME="$(/usr/libexec/java_home -v 21 -F 2>/dev/null || echo /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home)"
 
 # Start an emulator (one-time create shown below), or plug in a phone with USB debugging on
 emulator -avd checkzy &

@@ -228,7 +228,7 @@ Capacitor builds with Gradle, which the project brings itself through
 ```bash
 # PATH for the emulator, and JDK 21 for this project
 export PATH="$ANDROID_HOME/emulator:$PATH"
-export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+export JAVA_HOME="$(/usr/libexec/java_home -v 21 -F 2>/dev/null || echo /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home)"
 
 # Virtual phone (only for UI work; AI is tested on the real phone)
 avdmanager create avd -n checkzy -d pixel_8 \

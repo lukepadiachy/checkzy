@@ -38,7 +38,7 @@ pnpm workspace + Turborepo (`pnpm-workspace.yaml`: `apps/*`, `packages/*`). Matc
 ## Commands
 
 Node 22 (`.nvmrc`); pnpm is pinned in `package.json` and provided by `corepack enable`.
-Android builds need **JDK 21**: `export JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null || echo /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home)"`.
+Android builds need **JDK 21**: `export JAVA_HOME="$(/usr/libexec/java_home -v 21 -F 2>/dev/null || echo /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home)"`.
 
 | What | Command |
 |---|---|
