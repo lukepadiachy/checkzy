@@ -209,6 +209,9 @@ importers:
       '@capacitor/core':
         specifier: 8.7.1
         version: 8.7.1
+      '@capacitor/splash-screen':
+        specifier: 8.0.2
+        version: 8.0.2(@capacitor/core@8.7.1)
       '@checkzy/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -453,6 +456,11 @@ packages:
 
   '@capacitor/core@8.7.1':
     resolution: {integrity: sha512-ysrJo4CG4ympkKotvSWLR1y/mDdJArUcIApVQcULGHWAc06fWwXK66kSFght9q/6Nmcdfr8yTzVn/tu2U9iMZQ==}
+
+  '@capacitor/splash-screen@8.0.2':
+    resolution: {integrity: sha512-0C6rYScr13WfAE9nPl4ScOQynmjFv9NT3Th+RZkD4ezYHmER6mcl1/lDYsv7jg3Rj3FOvLrlTlmNkUrr83kZzQ==}
+    peerDependencies:
+      '@capacitor/core': '>=8.0.0'
 
   '@eslint-community/eslint-utils@4.10.1':
     resolution: {integrity: sha512-cuadcxVFE8sDK6iWJbs8Sn0av2Nrh2QSGQhVlBW9AaAHqHwjWsZHT8LJ4hFGPh7ASBV2deFdM7H/DPjulmh8rg==}
@@ -2390,6 +2398,10 @@ snapshots:
   '@capacitor/core@8.7.1':
     dependencies:
       tslib: 2.9.1
+
+  '@capacitor/splash-screen@8.0.2(@capacitor/core@8.7.1)':
+    dependencies:
+      '@capacitor/core': 8.7.1
 
   '@eslint-community/eslint-utils@4.10.1(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))':
     dependencies:
