@@ -24,7 +24,8 @@ export const FIRST_DAY_OF_MONTH = 1;
 export const LAST_DAY_OF_MONTH = 31;
 
 /** The common South African payday, and the onboarding default. */
-export const DEFAULT_PAYDAY_RULE: PaydayRule = { kind: "day-of-month", day: 25 };
+export const DEFAULT_PAYDAY_DAY = 25;
+export const DEFAULT_PAYDAY_RULE: PaydayRule = { kind: "day-of-month", day: DEFAULT_PAYDAY_DAY };
 
 export const LAST_WORKING_DAY: PaydayRule = { kind: "last-working-day" };
 

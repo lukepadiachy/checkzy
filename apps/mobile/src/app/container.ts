@@ -3,12 +3,14 @@ import type {
   CategoryRepository,
   Clock,
   SettingsRepository,
+  StatementImporter,
   StatementRepository,
   TransactionRepository,
 } from "@checkzy/core";
 import { createStore, openCapacitorSqlite, type SqliteDriver } from "@checkzy/db";
 import { Capacitor } from "@capacitor/core";
 import { recordTiming } from "./perf-log";
+import { statementImporterStub } from "./statement-import-stub";
 import { startWebSqlite } from "./web-sqlite";
 
 /**
@@ -22,6 +24,8 @@ export interface Container {
   readonly categories: CategoryRepository;
   readonly statements: StatementRepository;
   readonly settings: SettingsRepository;
+  /** Takes a picked statement PDF. A stub until CHE-6 wires the parser. */
+  readonly statementImporter: StatementImporter;
 }
 
 /** The plugin stores it as databases/checkzySQLite.db in the app's private storage. */
@@ -51,5 +55,5 @@ export function createContainer(overrides: Partial<Container> = {}): Container {
       recordTiming("Database open (key, SQLCipher, migrations)", openMs);
     },
   });
-  return { clock: systemClock, ...store, ...overrides };
+  return { clock: systemClock, statementImporter: statementImporterStub, ...store, ...overrides };
 }

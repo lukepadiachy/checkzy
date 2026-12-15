@@ -7,6 +7,7 @@ function fakeDeps(pathname: string) {
     backStack: createBackStack(),
     currentPath: () => pathname,
     historyBack: vi.fn(),
+    previousStep: vi.fn(),
     goHome: vi.fn(),
     exitApp: vi.fn(),
   } satisfies BackButtonDeps;
@@ -60,12 +61,37 @@ describe("handleBackPress", () => {
   });
 });
 
+describe("handleBackPress in onboarding", () => {
+  it.each(["/onboarding/privacy", "/onboarding/payday", "/onboarding/first-import"])(
+    "goes to the previous step from %s, even with no history",
+    (path) => {
+      const deps = fakeDeps(path);
+
+      expect(handleBackPress(false, deps)).toBe("previous-step");
+
+      expect(deps.previousStep).toHaveBeenCalledOnce();
+      expect(deps.historyBack).not.toHaveBeenCalled();
+      expect(deps.exitApp).not.toHaveBeenCalled();
+    },
+  );
+
+  it("exits the app from Welcome, the first screen", () => {
+    const deps = fakeDeps("/onboarding");
+
+    expect(handleBackPress(true, deps)).toBe("exit");
+    expect(deps.exitApp).toHaveBeenCalledOnce();
+  });
+});
+
 describe("decideBackAction", () => {
   it.each([
     [{ overlayOpen: true, pathname: "/", canGoBack: true }, "close-overlay"],
     [{ overlayOpen: false, pathname: "/transactions", canGoBack: true }, "history-back"],
     [{ overlayOpen: false, pathname: "/transactions", canGoBack: false }, "go-home"],
     [{ overlayOpen: false, pathname: "/", canGoBack: false }, "exit"],
+    [{ overlayOpen: false, pathname: "/onboarding/payday", canGoBack: true }, "previous-step"],
+    [{ overlayOpen: false, pathname: "/onboarding", canGoBack: true }, "exit"],
+    [{ overlayOpen: true, pathname: "/onboarding/payday", canGoBack: true }, "close-overlay"],
   ] as const)("%o -> %s", (state, expected) => {
     expect(decideBackAction(state)).toBe(expected);
   });

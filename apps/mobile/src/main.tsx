@@ -8,6 +8,7 @@ import { registerBackButton } from "./app/back-button";
 import { createBackStack } from "./app/back-stack";
 import { createContainer } from "./app/container";
 import { Providers } from "./app/providers";
+import { createAppQueryClient } from "./app/query-client";
 import { createAppRouter } from "./app/router";
 
 const rootElement = document.getElementById("root");
@@ -15,8 +16,9 @@ if (rootElement === null) {
   throw new Error("index.html is missing #root");
 }
 
-const router = createAppRouter();
 const container = createContainer();
+const queryClient = createAppQueryClient();
+const router = createAppRouter({ queryClient, container });
 const backStack = createBackStack();
 
 registerBackButton(router, backStack).catch((error: unknown) => {
@@ -26,7 +28,7 @@ registerBackButton(router, backStack).catch((error: unknown) => {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <Providers container={container} backStack={backStack}>
+    <Providers container={container} backStack={backStack} queryClient={queryClient}>
       <RouterProvider router={router} />
     </Providers>
   </StrictMode>,

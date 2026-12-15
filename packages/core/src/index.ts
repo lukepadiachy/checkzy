@@ -9,6 +9,7 @@ export { easterSunday, isSaPublicHoliday, saPublicHolidays } from "./domain/sa-p
 export type { PublicHoliday } from "./domain/sa-public-holidays";
 export {
   cycleFor,
+  DEFAULT_PAYDAY_DAY,
   DEFAULT_PAYDAY_RULE,
   dayOfMonthRule,
   FIRST_DAY_OF_MONTH,
