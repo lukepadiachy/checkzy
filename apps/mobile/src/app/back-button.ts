@@ -1,11 +1,11 @@
 import { App } from "@capacitor/app";
 import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
+import { ONBOARDING_START, previousOnboardingStep } from "../features/onboarding/steps";
 import type { BackStack } from "./back-stack";
+import { HOME_PATH } from "./paths";
 import type { AppRouter } from "./router";
 
-export type BackAction = "close-overlay" | "history-back" | "go-home" | "exit";
-
-export const HOME_PATH = "/";
+export type BackAction = "close-overlay" | "previous-step" | "history-back" | "go-home" | "exit";
 
 export type BackState = {
   /** A sheet or dialog is registered on the back stack. */
@@ -17,12 +17,14 @@ export type BackState = {
 
 /**
  * Android back button priority: (a) close the open sheet/dialog and stay on the screen,
- * (b) go back through history, falling back to Home on a cold-started deep screen,
- * (c) exit only from Home with nothing open, so the user is never trapped.
+ * (b) in onboarding, go to the previous step (Welcome is the first screen, so it exits),
+ * (c) go back through history, falling back to Home on a cold-started deep screen,
+ * (d) exit only from Home (or Welcome) with nothing open, so the user is never trapped.
  */
 export function decideBackAction({ overlayOpen, pathname, canGoBack }: BackState): BackAction {
   if (overlayOpen) return "close-overlay";
-  if (pathname === HOME_PATH) return "exit";
+  if (previousOnboardingStep(pathname) !== null) return "previous-step";
+  if (pathname === HOME_PATH || pathname === ONBOARDING_START) return "exit";
   return canGoBack ? "history-back" : "go-home";
 }
 
@@ -31,6 +33,8 @@ export interface BackButtonDeps {
   backStack: BackStack;
   currentPath: () => string;
   historyBack: () => void;
+  /** Onboarding: show the step before the current one. */
+  previousStep: () => void;
   goHome: () => void;
   exitApp: () => void;
 }
@@ -45,6 +49,9 @@ export function handleBackPress(canGoBack: boolean, deps: BackButtonDeps): BackA
   switch (action) {
     case "close-overlay":
       deps.backStack.handleBack();
+      return action;
+    case "previous-step":
+      deps.previousStep();
       return action;
     case "history-back":
       deps.historyBack();
@@ -71,6 +78,12 @@ export async function registerBackButton(router: AppRouter, backStack: BackStack
     currentPath: () => router.state.location.pathname,
     historyBack: () => {
       router.history.back();
+    },
+    previousStep: () => {
+      // By the flow's order rather than history, so it is right after a restart too. Replacing
+      // the entry keeps back-and-forth through the steps from piling up history.
+      const previous = previousOnboardingStep(router.state.location.pathname);
+      if (previous !== null) void router.navigate({ to: previous, replace: true });
     },
     goHome: () => {
       void router.navigate({ to: HOME_PATH });

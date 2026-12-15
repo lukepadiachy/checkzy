@@ -1,0 +1,33 @@
+# CHE-5 main journey: fresh install -> Welcome -> privacy promise -> payday (the 25th is the
+# default) -> first import prompt -> skip -> empty Home. Back on Payday returns to the promise.
+# Relaunching goes straight to Home, and Settings shows the payday.
+#   pnpm android:build
+#   adb -s emulator-5554 install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+#   maestro --device emulator-5554 test apps/mobile/.maestro/che-5-onboarding.yaml
+# The cycle text depends on today's date, so the flow checks its prefix, not the dates
+# (unit tests cover the ticket's 3 December 2026 examples).
+appId: za.co.checkzy.app
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Check where your money goes."
+- tapOn: "Get started"
+- assertVisible: "Your statements never leave your phone."
+- tapOn: "Sounds good"
+- assertVisible: "When do you get paid?"
+- assertVisible: "On the 25th of each month"
+- assertVisible: "Your cycle:.*"
+- back
+- assertVisible: "Your statements never leave your phone."
+- tapOn: "Sounds good"
+- tapOn: "Continue"
+- assertVisible: "Add your first Capitec statement"
+- tapOn: "Skip for now"
+- assertVisible: "Nothing to check yet"
+- assertVisible: "Import statement"
+- stopApp
+- launchApp
+- assertVisible: "Nothing to check yet"
+- assertNotVisible: "Get started"
+- tapOn: "Settings"
+- assertVisible: "25th of the month"

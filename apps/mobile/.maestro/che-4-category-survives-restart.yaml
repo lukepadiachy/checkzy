@@ -8,6 +8,11 @@ appId: za.co.checkzy.app
 ---
 - launchApp:
     clearState: true
+# A cleared app starts with onboarding (CHE-5): skip through it to Home.
+- tapOn: "Get started"
+- tapOn: "Sounds good"
+- tapOn: "Continue"
+- tapOn: "Skip for now"
 - tapOn: "Settings"
 - tapOn: "Load sample rows"
 - assertVisible: "Loaded 9 sample rows"

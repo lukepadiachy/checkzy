@@ -31,6 +31,10 @@
   --ck-on-danger: #ffffff;
   --ck-danger-soft: #fde8e8;
   --ck-scrim: rgb(11 31 28 / 0.45);
+  /* Brand surface: the full-bleed teal of 01 Welcome, with its darker chips. */
+  --ck-brand: #0f766e;
+  --ck-on-brand: #ffffff;
+  --ck-brand-deep: #0b5751;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -52,6 +56,9 @@
     --ck-on-danger: #0b1514;
     --ck-danger-soft: #3a1414;
     --ck-scrim: rgb(0 0 0 / 0.6);
+    --ck-brand: #134e48;
+    --ck-on-brand: #ffffff;
+    --ck-brand-deep: #0b3430;
   }
 }
 
@@ -73,6 +80,9 @@
   --ck-on-danger: #0b1514;
   --ck-danger-soft: #3a1414;
   --ck-scrim: rgb(0 0 0 / 0.6);
+  --ck-brand: #134e48;
+  --ck-on-brand: #ffffff;
+  --ck-brand-deep: #0b3430;
 }
 
 @theme inline {
@@ -92,6 +102,9 @@
   --color-on-danger: var(--ck-on-danger);
   --color-danger-soft: var(--ck-danger-soft);
   --color-scrim: var(--ck-scrim);
+  --color-brand: var(--ck-brand);
+  --color-on-brand: var(--ck-on-brand);
+  --color-brand-deep: var(--ck-brand-deep);
 
   --font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
   --font-display: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;

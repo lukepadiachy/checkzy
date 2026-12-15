@@ -1,6 +1,6 @@
-import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../cn";
+import { BackButton } from "./BackButton";
 
 type Props = {
   title: ReactNode;
@@ -18,16 +18,7 @@ type Props = {
 export function ScreenHeader({ title, subtitle, onBack, backLabel = "Back", actions, className }: Props) {
   return (
     <header className={cn("flex flex-col gap-1 px-4 pt-4 pb-3", className)}>
-      {onBack !== undefined && (
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label={backLabel}
-          className="-ml-2 inline-flex size-12 items-center justify-center rounded-full text-text active:bg-primary-soft focus-visible:outline-2 focus-visible:outline-primary"
-        >
-          <ChevronLeft aria-hidden="true" className="size-6" />
-        </button>
-      )}
+      {onBack !== undefined && <BackButton onClick={onBack} label={backLabel} />}
       <div className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 className="font-display text-title font-bold break-words text-text">{title}</h1>

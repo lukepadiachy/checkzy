@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { createBackStack, type BackStack } from "./back-stack";
 import { BackStackContext } from "./back-stack-context";
@@ -9,17 +9,12 @@ type Props = {
   container: Container;
   /** Shared with the Android back-button bridge (main.tsx). Tests can pass their own. */
   backStack?: BackStack;
-  /** Tests pass one with retries off, so error states show at once. */
-  queryClient?: QueryClient;
+  /** Shared with the router context (its start-up gate reads settings through it). */
+  queryClient: QueryClient;
   children: ReactNode;
 };
 
-export function Providers({ container, backStack, queryClient: givenQueryClient, children }: Props) {
-  // Data is local (SQLite), so there is nothing to refetch on window focus.
-  const [ownQueryClient] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } }),
-  );
-  const queryClient = givenQueryClient ?? ownQueryClient;
+export function Providers({ container, backStack, queryClient, children }: Props) {
   const [ownBackStack] = useState(createBackStack);
   return (
     <ContainerContext value={container}>

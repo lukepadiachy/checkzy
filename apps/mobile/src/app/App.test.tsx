@@ -15,12 +15,11 @@ function expectOnlyActiveTab(active: (typeof TAB_NAMES)[number]) {
 }
 
 describe("App shell", () => {
-  it("shows the branded Home screen with Home highlighted", async () => {
+  it("shows the empty Home screen with Home highlighted", async () => {
     await renderApp();
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Checkzy" })).toBeInTheDocument();
-    expect(screen.getByText("Check where your money goes.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Import a statement" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Nothing to check yet" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import statement" })).toBeInTheDocument();
     expectOnlyActiveTab("Home");
   });
 
@@ -28,7 +27,7 @@ describe("App shell", () => {
     ["Transactions", "Transactions"],
     ["Subscriptions", "Subscriptions"],
     ["Settings", "Settings"],
-    ["Home", "Checkzy"],
+    ["Home", "Nothing to check yet"],
   ] as const)("moves to %s and highlights only that tab", async (tab, heading) => {
     const user = userEvent.setup();
     await renderApp(tab === "Home" ? "/settings" : "/");

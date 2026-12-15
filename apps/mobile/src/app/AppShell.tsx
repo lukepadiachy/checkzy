@@ -1,17 +1,8 @@
 import { Outlet } from "@tanstack/react-router";
-import { useEffect } from "react";
 import { BottomNav } from "./BottomNav";
-import { hideLaunchSplash } from "./launch-splash";
 
+/** The main app: tab screens with the bottom nav. Onboarding has its own layout without it. */
 export function AppShell() {
-  useEffect(() => {
-    // First screen is on screen: drop the launch splash now rather than waiting for
-    // the 2 s auto-hide. If this fails, the auto-hide still removes it.
-    hideLaunchSplash().catch((error: unknown) => {
-      console.error("Could not hide the launch splash", error);
-    });
-  }, []);
-
   // The window scrolls (not <main>) so TanStack Router's scroll restoration keeps a
   // list's position when coming back from a detail screen. The nav sticks to the bottom.
   return (
