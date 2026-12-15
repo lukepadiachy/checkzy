@@ -1,0 +1,44 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# Environment and secrets (never commit)
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+local.properties
+google-services.json
+
+# Android build outputs (the android/ project itself IS committed)
+**/android/.gradle/
+**/android/build/
+**/android/app/build/
+**/android/capacitor-cordova-android-plugins/build/
+**/android/.idea/
+**/android/captures/
+*.apk
+*.aab
+
+# Real bank statements: only redacted parser fixtures may be committed
+*.pdf
+!packages/statement-parsers/fixtures/**/*.redacted.pdf
+
+# On-device model files are downloaded at runtime, never committed
+*.litertlm
+*.tflite
+*.task
+
+# Local eval data (Mac mini only)
+tools/eval/data/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log

@@ -1,0 +1,34 @@
+{
+  "name": "@checkzy/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared tsconfig, ESLint flat config and Vitest preset for every Checkzy package.",
+  "exports": {
+    "./tsconfig/base.json": "./tsconfig/base.json",
+    "./tsconfig/react.json": "./tsconfig/react.json",
+    "./eslint": {
+      "types": "./src/eslint.d.ts",
+      "default": "./src/eslint.js"
+    },
+    "./vitest": {
+      "types": "./src/vitest.d.ts",
+      "default": "./src/vitest.js"
+    }
+  },
+  "peerDependencies": {
+    "eslint": "^10.0.0",
+    "vitest": "^5.0.0"
+  },
+  "dependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.8",
+    "globals": "17.15.0",
+    "typescript-eslint": "8.75.0"
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "vitest": "5.1.2"
+  }
+}

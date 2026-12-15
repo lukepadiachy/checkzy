@@ -1,0 +1,116 @@
+# Checkzy CI/CD (docs/idea.md §9, switched to pnpm + Turborepo per architecture.md D16).
+# Not connected yet: Bitrise setup, signing and Play deploy are CHE-2.
+# Before the first run, confirm the stack ID and step versions in the Bitrise editor.
+format_version: "13"
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: other   # React web app wrapped with Capacitor
+
+app:
+  envs:
+    - PROJECT_LOCATION: apps/mobile/android
+    - MODULE: app
+    - NODE_VERSION: "22"
+
+meta:
+  bitrise.io:
+    stack: ubuntu-noble-24.04-bitrise-2025-android   # confirm the current Android stack ID
+    machine_type_id: standard
+
+trigger_map:
+  - pull_request_source_branch: "*"
+    pull_request_target_branch: develop
+    workflow: pr
+  - pull_request_source_branch: develop
+    pull_request_target_branch: main
+    workflow: pr
+  - push_branch: main
+    workflow: release
+
+step_bundles:
+  setup:
+    steps:
+      - git-clone@8: {}
+      - set-java-version@1:
+          inputs:
+            - set_java_version: "21"   # Capacitor 8 requires JDK 21
+      - script@1:
+          title: Node 22 + pnpm (corepack)
+          inputs:
+            - content: |-
+                set -euxo pipefail
+                asdf install nodejs "$NODE_VERSION" || true
+                asdf global nodejs "$NODE_VERSION" || true
+                node -v
+                corepack enable
+                pnpm -v   # version pinned by "packageManager" in package.json
+      - restore-cache@2:
+          inputs:
+            - key: pnpm-{{ checksum "pnpm-lock.yaml" }}
+      - script@1:
+          title: Install (frozen lockfile)
+          inputs:
+            - content: |-
+                set -euxo pipefail
+                pnpm config set store-dir "$HOME/.pnpm-store"
+                pnpm install --frozen-lockfile
+      - save-cache@1:
+          inputs:
+            - key: pnpm-{{ checksum "pnpm-lock.yaml" }}
+            - paths: |-
+                ~/.pnpm-store
+                .turbo
+  web-checks:
+    steps:
+      - script@1:
+          title: Lint (incl. architecture rules), typecheck, unit tests, web build, Capacitor sync
+          inputs:
+            - content: |-
+                set -euxo pipefail
+                pnpm turbo run lint typecheck test build
+                pnpm --filter mobile exec cap sync android
+      - restore-gradle-cache@2: {}
+      - install-missing-android-tools@3:
+          inputs:
+            - gradlew_path: $PROJECT_LOCATION/gradlew
+      - android-unit-test@1:
+          inputs:
+            - project_location: $PROJECT_LOCATION
+            - module: $MODULE
+
+workflows:
+  pr:
+    steps:
+      - bundle::setup: {}
+      - bundle::web-checks: {}
+      - android-build@1:
+          inputs:
+            - project_location: $PROJECT_LOCATION
+            - module: $MODULE
+            - variant: debug
+            - build_type: apk
+      - save-gradle-cache@1: {}
+      - deploy-to-bitrise-io@2: {}      # installable debug APK on the build page
+
+  release:
+    steps:
+      - bundle::setup: {}
+      - bundle::web-checks: {}
+      - change-android-versioncode-and-versionname@1:
+          inputs:
+            - build_gradle_path: $PROJECT_LOCATION/$MODULE/build.gradle
+            - new_version_code: $BITRISE_BUILD_NUMBER
+      - android-build@1:
+          inputs:
+            - project_location: $PROJECT_LOCATION
+            - module: $MODULE
+            - variant: release
+            - build_type: aab
+      - sign-apk@1: {}                  # upload keystore lives in Bitrise Code Signing, never in the repo
+      - google-play-deploy@3:
+          inputs:
+            - service_account_json_key_path: $BITRISEIO_GOOGLE_PLAY_SERVICE_ACCOUNT_URL
+            - package_name: za.co.checkzy.app
+            - track: internal
+            - status: completed
+      - save-gradle-cache@1: {}
+      - deploy-to-bitrise-io@2: {}

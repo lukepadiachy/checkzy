@@ -1,0 +1,287 @@
+# Checkzy: architecture (v1)
+
+Confluence: [Checkzy: Architecture (v1)](https://lukepadiachy.atlassian.net/wiki/spaces/PP/pages/294913/Checkzy+Architecture+v1) (Personal Projects space).
+Status: **agreed for v1. Next: Jira setup, then CHE-1 scaffold.** Date: 2026-12-15
+Inputs: [`idea.md`](./idea.md) and the [v1 designs](https://claude.ai/artifact/Puqq3QEdhCRSu9jnSgFBQk).
+Every decision below has its reasoning, the alternative it beat, and sources.
+Where a source is a vendor blog, it's marked *(vendor)*. Where something still
+needs checking against a real build, it's marked **verify**.
+
+---
+
+## 1. Constraints that drive everything
+
+| Constraint | Consequence |
+|---|---|
+| Statements and transactions must **never leave the phone** | No backend in v1. All parsing, storage and AI run on the device. |
+| **Android first**, tested on a real Android phone, built by **Bitrise**, developed **from the command line on a Mac mini (M4, 16 GB)** | A native Android shell around a web UI, with Gradle builds that run headless |
+| Small, optional **on-device AI** (LiteRT-LM + Gemma) | Needs a native Kotlin bridge. The app must work with AI switched off. |
+| Must parse **Capitec PDFs** now and other banks later | The parser must be swappable per bank (Open/Closed) |
+| Cheap phones and expensive data are common in South Africa | Heavy work runs off the UI thread. Models are optional Wi-Fi downloads. |
+
+## 2. Tech stack decisions
+
+| # | Area | Decision | Why | Rejected | Sources |
+|---|---|---|---|---|---|
+| D1 | Native shell | **Capacitor 8** (Android now, iOS later) | One React codebase for Android, the web and later iOS. Plugins can drop into Kotlin wherever native code is needed (AI, sharing). Requirements: **JDK 21, minSdk 24, target/compileSdk 36**. Your Mac has JDK 21 and the Android 36 platform already. | React Native (rewrites the UI and loses the web build), pure PWA (no native AI or share target; see `idea.md`) | [Capacitor 8 upgrade guide](https://capacitorjs.com/docs/updating/8-0) · [plugin 8.0 update (SDK levels)](https://capacitorjs.com/docs/updating/plugins/8-0) · [support policy](https://capacitorjs.com/docs/v8/main/reference/support-policy) · [JDK 21 build errors *(vendor)*](https://capgo.app/blog/troubleshooting-capacitor-android-build-errors/) |
+| D2 | Language and build | **TypeScript (strict) + React 19 + Vite** | Typed from the domain to the UI. Vite builds the static bundle Capacitor ships. No server rendering needed. | Next.js (its server features go unused on a phone) | [Capacitor + React monorepo write-up](https://dev.to/saltorgil/from-monolith-to-monorepo-building-faster-with-turborepo-pnpm-and-capacitor-41ng) |
+| D3 | Monorepo | **pnpm workspaces + Turborepo** | Strict pnpm installs stop hidden dependencies. Turborepo caches `build/test/lint` per package, locally and on Bitrise. This is the standard pattern for Vite + Capacitor apps. | Nx (heavier and more opinionated than a 1-app repo needs); a single package (no enforced layer boundaries) | [pnpm + Turborepo + Capacitor](https://dev.to/saltorgil/from-monolith-to-monorepo-building-faster-with-turborepo-pnpm-and-capacitor-41ng) · [Turborepo + pnpm 2026 guide](https://techoral.com/react/react-turborepo.html) · [pnpm monorepo pitfalls (Vite pre-bundle)](https://dev.to/ishchhabra/how-to-build-a-pnpm-monorepo-the-right-way-43d3) |
+| D4 | UI | **Tailwind CSS v4 + our own `@checkzy/ui` package** (tokens taken from the Claude Design canvas), with **Radix primitives** for accessible dialogs, sheets, switches and radio groups | The design is a custom brand (emerald and amber), not a Material or iOS look. A UI kit's look would fight it. Radix gives accessibility for free. | **Ionic React**: Capacitor recommends it, but its look and component model compete with our design, and users report Tailwind integration is awkward. **Konsta UI v5**: good, but it reproduces iOS/Material styling and has no router or transitions. | [Capacitor UI guidance](https://capacitorjs.com/docs/getting-started/ui) · [Konsta UI notes (Tailwind v4, no router)](https://www.skills.sh/cap-go/capgo-skills/konsta-ui) · [Radix Primitives](https://www.radix-ui.com/primitives) |
+| D5 | Routing | **TanStack Router** (file-based, typed), with the Android back button wired through `@capacitor/app` | Typed params and search (e.g. `?filter=uncategorised`) catch broken links at compile time, which makes it the most natural fit for a Vite SPA | React Router v7 (its framework mode targets server rendering; the router-only mode is untyped) | [TanStack Router vs React Router (Better Stack)](https://betterstack.com/community/comparisons/tanstack-router-vs-react-router/) · [TanStack Router 2026 guide](https://dev.to/stacknotice/tanstack-router-complete-guide-2026-type-safe-react-routing-a1c) |
+| D6 | State | **TanStack Query** wraps calls to the repositories (caching and invalidation after an import). **Zustand** holds only temporary UI state (import wizard, filters). The domain state of record lives in SQLite. | One source of truth (the database). Query gives loading and error states and stale-while-revalidate for free, even with local data. | Redux (too much ceremony for local data); one global store (it would duplicate the database) | [TanStack Query](https://tanstack.com/query/latest) · [Zustand](https://github.com/pmndrs/zustand) |
+| D7 | Local database | **SQLite via `@capacitor-community/sqlite` with SQLCipher encryption + Drizzle ORM** (through its `sqlite-proxy` driver). On the web build the same plugin uses `jeep-sqlite`, stored in IndexedDB. | Encrypted at rest (it's financial data), fast SQL for the "Ask" queries, typed schema, and **drizzle-kit migrations**. One database path for Android and the web. This **replaces** the "Dexie on web" row in `idea.md`. | Dexie/IndexedDB on Android (gets evicted, and no SQL for aggregates); Kysely (good, but the Capacitor dialect for this plugin is community-maintained) | [Drizzle + Capacitor SQLite (tested on Cap 8) *(vendor)*](https://capgo.app/blog/drizzle-orm-capacitor-sqlite/) · [Drizzle with SQLite in Capacitor 8](https://dev.to/jeky1950/using-sqlite-fast-sql-with-drizzle-orm-in-capacitor-8-353e) · [SQLite in Capacitor *(vendor)*](https://dev.to/capawesome/how-to-use-sqlite-in-capacitor-apps-4hlm) · [Kysely option *(vendor)*](https://capawesome.io/blog/how-to-use-kysely-with-capacitor-and-sqlite/) |
+| D8 | PDF reading | **`pdfjs-dist` v5 in a Web Worker**, which returns text items *with x/y positions* so table rows can be rebuilt | It runs on the device and is maintained by Mozilla. The worker keeps the UI smooth on cheap phones, and positions are needed to rebuild Capitec's statement columns. | Server-side parsing (breaks the privacy promise); `unpdf` (a nice wrapper, but we want direct control over positions; keep it as a fallback) | [PDF.js text extraction + workers](https://pspdfkit.com/blog/2023/how-to-extract-text-from-a-pdf-using-javascript) · [pdfjs-dist registry (v5)](https://tessl.io/registry/tessl/npm-pdfjs-dist) · [unpdf](https://github.com/unjs/unpdf) |
+| D9 | On-device LLM | **LiteRT-LM Kotlin API** (`com.google.ai.edge.litertlm:litertlm-android`, **version pinned**, never `latest.release`) inside our own Capacitor plugin. Models: **Gemma 4 E2B** (Smart) and **Gemma 3 1B** (Lite), as `.litertlm` files. | Google's maintained on-device runtime: the Kotlin API is stable, it uses the GPU when present, and it streams via Kotlin Flow. `engine.initialize()` can take about 10 s, so it runs on a coroutine and never on the UI thread. | WebLLM/WebGPU inside the WebView (unreliable on Android WebViews); MediaPipe LLM Inference (maintenance-only); a cloud LLM (breaks the privacy promise) | [LiteRT-LM on Android](https://ai.google.dev/edge/litert-lm/android) · [LiteRT-LM overview](https://developers.google.com/edge/litert-lm/overview) · [LiteRT-LM speed](https://developers.googleblog.com/en/blazing-fast-on-device-genai-with-litert-lm/) |
+| D10 | On-device embeddings | **EmbeddingGemma 2, 270M text-only** via LiteRT-LM (the same runtime), truncated to **256 dimensions** (Matryoshka) | It does most of the categorising work in tens to a few hundred MB, so one runtime serves both embeddings and the LLM. 256 dimensions keep merchant vectors small in SQLite. Apache 2.0 weights (**verify** on the model card). | A separate ONNX runtime on Android (a second native runtime); Transformers.js on Android (WebView performance). **Transformers.js is still used for the web build.** | [LiteRT-LM embedding models](https://developers.google.com/edge/litert-lm/embedding_models) · [EmbeddingGemma 2 announcement](https://developers.googleblog.com/en/google-ai-edge-with-embeddinggemma-2/) · [EmbeddingGemma 2 details](https://thenewstack.io/?p=22839452) |
+| D11 | Receiving shared PDFs | **`@capgo/capacitor-share-target`** (has a Capacitor 8 release, free) plus an Android `SEND` intent filter for `application/pdf` | Delivers "share from the Capitec app straight into Checkzy", the native advantage that was the reason for choosing Capacitor | Capawesome Share Target (needs their paid Insiders tier); older `send-intent` forks (Capacitor 5 era) | [@capgo/capacitor-share-target README](https://cdn.jsdelivr.net/npm/@capgo/capacitor-share-target@8.0.44/README.md) · [Capawesome Share Target](https://capawesome.io/plugins/share-target/) · [send-intent](https://github.com/supernotes/send-intent) |
+| D12 | Other device APIs | Official plugins: **`@capacitor/app`** (back button, lifecycle), **`@capacitor/filesystem`** (backups), **`@capacitor/local-notifications`** (payday and "debit order tomorrow" reminders), **`@capacitor/share`** (export a backup). A file-picker plugin for "Browse files" (**verify** a Capacitor 8 release; otherwise use `<input type=file>`, which works in the WebView). | Maintained by the Capacitor team, with no push server needed: reminders are scheduled locally | Firebase Cloud Messaging (would need a server and Google services for something local) | [Capacitor plugin docs](https://capacitorjs.com/docs/apis) |
+| D13 | Unit and component tests | **Vitest + React Testing Library + jsdom**. Parser tests use **redacted real Capitec statements** as fixtures. | Vitest runs on Vite's own config, which keeps it fast in a Vite monorepo. RTL tests behaviour, not implementation. | Jest (separate transform pipeline) | [Vitest + RTL setup](https://www.robinwieruch.de/vitest-react-testing-library/) · [How to test React apps 2026](https://scrimba.com/articles/how-to-test-react-apps-2026/) |
+| D14 | End-to-end tests | **Maestro** YAML flows run against the debug APK on the emulator and the real phone (import → dashboard → subscriptions) | Simple YAML and command-line driven, it fits CLI-only development. The vendor lists Capacitor support (**verify** in a spike that WebView elements are reachable; fall back to Appium + chromedriver if not). | Playwright alone (its WebKit/Chromium is not the Capacitor WebView: no bridge or plugins); Detox (React Native only) | [Maestro README](https://raw.githubusercontent.com/mobile-dev-inc/maestro/main/README.md) · [Maestro frameworks list *(vendor)*](https://maestro.dev/insights/best-mobile-app-testing-frameworks) · [Capacitor E2E caveats](https://unpkg.com/@capgo/capgo-skills@1.2.1/skills/capacitor-testing/references/e2e.md) · [Maestro on real Android devices (AWS)](https://aws.amazon.com/blogs/devops/run-maestro-tests-on-real-android-devices-using-aws-device-farm/) |
+| D15 | Enforcing architecture | **dependency-cruiser** rules in CI (e.g. `core` can't import React, Capacitor or Drizzle) + ESLint (typescript-eslint, strict) | Clean architecture only lasts if the build enforces it | Convention only | [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) · [typescript-eslint](https://typescript-eslint.io/) |
+| D16 | CI/CD | **Bitrise** (pipeline in `idea.md` §9) switched to **pnpm + `turbo run lint test build`**, with Turborepo's cache saved between builds | Already chosen. Turborepo cuts CI time by skipping packages that didn't change. | — | [Bitrise steplib](https://github.com/bitrise-io/bitrise-steplib) |
+
+## 3. Architecture style: Clean Architecture, by feature, offline-first
+
+The rule: **dependencies point inward.** The domain knows nothing about React,
+Capacitor, SQLite, PDFs or AI. Everything outside the domain plugs in through
+**ports** (interfaces), and adapters implement them (Ports & Adapters /
+hexagonal).
+
+```mermaid
+flowchart LR
+  subgraph App["apps/mobile (React UI + composition root)"]
+    UI[Feature screens<br/>onboarding · import · home · transactions · subscriptions · ask · settings]
+    DI[Composition root<br/>wires adapters → ports]
+  end
+  subgraph Core["packages/core (pure TypeScript)"]
+    UC[Use cases<br/>ImportStatement · CategoriseTransactions<br/>DetectRecurring · ComputeCycleSummary · AskMoney]
+    DOM[Domain<br/>Transaction · Money · Merchant · Category<br/>RecurringCharge · PaydayCycle]
+    PORTS[[Ports<br/>StatementParser · TransactionRepository<br/>Categoriser · EmbeddingService · LlmService<br/>Clock · ModelStore · Notifier]]
+  end
+  subgraph Adapters["Adapters (packages)"]
+    PARSE[statement-parsers<br/>CapitecPdfParser]
+    CAT[categorisation<br/>rules · SA merchant list · pipeline]
+    DB[db<br/>Drizzle + SQLCipher repositories]
+    AI[ai<br/>TS facade · web impl]
+    NAT[capacitor-ai<br/>Kotlin · LiteRT-LM]
+  end
+  UI --> UC
+  DI --> PORTS
+  UC --> DOM
+  UC --> PORTS
+  PARSE -. implements .-> PORTS
+  CAT -. implements .-> PORTS
+  DB -. implements .-> PORTS
+  AI -. implements .-> PORTS
+  AI --> NAT
+```
+
+### SOLID and clean code, applied to this app
+
+| Principle | Where it shows up |
+|---|---|
+| **S**ingle responsibility | Each use case does one job (`DetectRecurring` doesn't save anything; `ImportStatement` coordinates). React components render. Hooks call use cases. |
+| **O**pen/closed | **New bank = a new `StatementParser` class plus registration.** No existing parser changes. New categorisation step = a new link in the chain. |
+| **L**iskov substitution | `LiteRtLlmService` (Android), `NoopLlmService` (AI off) and `FakeLlmService` (tests) are interchangeable behind `LlmService`, and the app must behave correctly with the no-op version. |
+| **I**nterface segregation | `EmbeddingService` and `LlmService` are separate ports, so Lite or Off mode can have embeddings without an LLM. Repositories are split by aggregate, not one god-DAO. |
+| **D**ependency inversion | Use cases depend on ports. **`apps/mobile/src/app/container.ts` is the only place** that knows the concrete adapters. Tests inject fakes there. |
+| Patterns | **Strategy** (parsers per bank), **Chain of Responsibility** (categoriser pipeline), **Repository**, **Adapter** (native plugin to port), **Facade** (`@checkzy/ai`). |
+| Money | Stored as **integer cents** (`bigint`-safe numbers), never floats. Rand formatting lives only in `@checkzy/ui`. |
+
+### Mobile principles applied
+
+- **Offline-first by construction.** There's no network in the core flow. The
+  only network use is the optional model download (HTTPS, with a checksum).
+- **UI thread stays free.** PDF parsing runs in a Web Worker. LLM and
+  embedding calls run on Kotlin coroutines (`Dispatchers.Default`). Long lists
+  use virtualization (TanStack Virtual).
+- **Lifecycle-aware.** On `appStateChange` to background: release the
+  LiteRT-LM engine (free 1–3 GB of RAM) and checkpoint SQLite. Load lazily on
+  next use.
+- **Android back button and navigation.** `@capacitor/app` `backButton` goes to
+  router history, closes bottom sheets first, and exits from Home.
+- **Least privilege.** No contacts, location, camera or storage permissions.
+  The share target and file picker use the system UI.
+- **Data at rest.** SQLCipher database with its key held by the Android
+  Keystore. `android:allowBackup="false"` plus data-extraction rules, so
+  financial data never goes into cloud or adb backups. Backups are **only** our
+  user-held encrypted export.
+- **WebView hardening.** A strict Content Security Policy (`connect-src`
+  limited to the model host), no remote code, no analytics or ads SDKs.
+- **Accessible and fast to start.** Routes are lazy-loaded. Targets are at least
+  48 dp. Text scales with the system font size.
+
+## 4. Key flows
+
+**Import statement**
+1. A PDF arrives (share target or picker), then `ImportStatement`.
+2. `pdfWorker.extract(bytes)` returns text items with positions.
+3. `ParserRegistry.detect()` picks `CapitecPdfParser`, which returns `RawTransaction[]`.
+4. `dedupe` checks the statement fingerprint (hash of account, period and totals), which triggers the duplicate screen if it matches.
+5. `CategoriseTransactions` runs the pipeline:
+   1. `UserRuleCategoriser` (the "apply to all Kwikspar" rules)
+   2. `SaMerchantDictionary` (curated JSON of local merchants)
+   3. `EmbeddingCategoriser` (nearest labelled merchant, accepted when cosine ≥ threshold)
+   4. `LlmCategoriser` (JSON-schema output, only if a model is installed)
+   5. `Uncategorised`
+6. `DetectRecurring` runs. It's deterministic: group by normalised merchant, interval about 30 ± 3 days, amount tolerance. It flags *new*, *went up*, *possible duplicate* and *long-running*.
+7. Everything is saved in one transaction, and the Home and Subscriptions queries are invalidated.
+
+**AI summary and Ask:** the use cases compute numbers in SQL/TypeScript first.
+The LLM only *phrases* pre-computed facts (summary), or turns a question into a
+**whitelisted query intent** (e.g. `{intent:"spend_by_category", category:"fuel", period:"2026-10"}`),
+which the app runs against SQLite. The model never sees raw statements and never
+writes SQL.
+
+## 5. Monorepo structure
+
+```
+checkzy/
+├── apps/
+│   └── mobile/                         # React 19 + Vite + Capacitor 8: the only deployable
+│       ├── android/                    # Capacitor-generated native project (committed)
+│       ├── src/
+│       │   ├── app/                    # composition root
+│       │   │   ├── container.ts        #   wires adapters → core ports (only place that knows concretes)
+│       │   │   ├── providers.tsx       #   QueryClient, theme, container context
+│       │   │   ├── router.tsx          #   TanStack Router + Android back-button bridge
+│       │   │   └── lifecycle.ts        #   appStateChange → release AI engine, DB checkpoint
+│       │   ├── routes/                 # file-based routes (thin: pick a feature screen)
+│       │   ├── features/               # one folder per design area
+│       │   │   ├── onboarding/         #   ui/ hooks/ index.ts
+│       │   │   ├── import/             #   share-target listener, picker, progress, errors
+│       │   │   ├── home/
+│       │   │   ├── transactions/
+│       │   │   ├── subscriptions/
+│       │   │   ├── ask/                #   v1.1
+│       │   │   └── settings/           #   backup, AI setup, delete-all
+│       │   ├── workers/pdf.worker.ts   # pdfjs-dist text + positions
+│       │   └── main.tsx
+│       ├── capacitor.config.ts
+│       └── vite.config.ts
+├── packages/
+│   ├── core/                           # domain + use cases + ports. ZERO runtime deps.
+│   │   └── src/{domain,usecases,ports}/
+│   ├── statement-parsers/              # StatementParser implementations + ParserRegistry
+│   │   ├── src/capitec/
+│   │   └── fixtures/                   # REDACTED statements only (real ones gitignored)
+│   ├── categorisation/                 # pipeline, user rules, SA merchant dictionary (JSON)
+│   ├── db/                             # Drizzle schema, drizzle-kit migrations, repositories
+│   ├── ai/                             # @checkzy/ai facade: LlmService/EmbeddingService adapters,
+│   │                                   #   web impl (Transformers.js embeddings, LLM off), model catalogue
+│   ├── capacitor-ai/                   # native Capacitor plugin (Kotlin, LiteRT-LM)
+│   │   ├── android/src/main/java/za/co/checkzy/ai/
+│   │   │   ├── CheckzyAiPlugin.kt      #   @CapacitorPlugin: capabilities, download, embed, generate
+│   │   │   ├── EngineManager.kt        #   lazy init on coroutine, release on background
+│   │   │   └── ModelDownloader.kt      #   WorkManager, Wi-Fi constraint, SHA-256 verify
+│   │   └── src/definitions.ts          #   TS interface shared with the web build
+│   ├── ui/                             # design system: tokens (from Claude Design), Tailwind preset,
+│   │                                   #   Radix-based components, money formatting (R1 240.50)
+│   └── config/                         # shared tsconfig, eslint, vitest, dependency-cruiser presets
+├── tools/
+│   └── eval/                           # Mac-mini only: Ollama prompt evals vs labelled CSV (gitignored data)
+├── e2e/
+│   └── maestro/                        # import.yaml, subscriptions.yaml, …
+├── bitrise.yml                         # pnpm + turbo; pr + release workflows
+├── turbo.json
+├── pnpm-workspace.yaml                 # apps/*, packages/*
+├── .dependency-cruiser.cjs             # layer rules (see below)
+└── CLAUDE.md                           # states the stack so dev agents load the right skills
+```
+
+**Layer rules (enforced by dependency-cruiser in CI):**
+- `packages/core` imports **nothing** from other workspace packages, React,
+  Capacitor, Drizzle or pdfjs.
+- `statement-parsers`, `categorisation`, `db` and `ai` may import `core` only
+  (plus their own libraries).
+- `apps/mobile/src/features/*` talk to use cases through hooks. They must not
+  import `db` or `capacitor-ai` directly; only `app/container.ts` does.
+- `ui` has no domain imports (only types for money formatting).
+
+## 6. Dev workflow (CLI only, as in `idea.md` §8)
+
+```bash
+pnpm i
+pnpm turbo run dev --filter=mobile          # browser, fastest UI loop
+pnpm turbo run test lint typecheck          # everything, cached
+pnpm --filter mobile exec cap run android -l --external   # live reload on phone/emulator
+pnpm --filter mobile exec cap sync android  # after plugin changes
+maestro test e2e/maestro
+```
+
+Bitrise change from `idea.md` §9: replace the `npm` steps with
+`corepack enable && pnpm i --frozen-lockfile`, then
+`pnpm turbo run lint test build`, then `pnpm --filter mobile exec cap sync android`.
+
+## 7. Spikes to run before the full build (about 1 week)
+
+1. **Capitec parser spike.** Run pdfjs positions on 3 of your real statements
+   and confirm the rows rebuild correctly (the biggest technical risk).
+2. **LiteRT-LM spike.** A plain Kotlin test app on your Android phone loads
+   Gemma 3 1B and EmbeddingGemma 2. Measure load time, RAM and
+   tokens per second. Confirm the exact `.litertlm` model files and licences on
+   Hugging Face (litert-community).
+3. **Maestro + Capacitor WebView.** Confirm a flow can tap WebView buttons. If
+   not, switch E2E to Appium.
+4. **Drizzle + SQLCipher on Android 36.** Run migrations, check encryption is
+   on, and benchmark 5 years of transactions (about 25k rows).
+
+## 8. Dev agents and skills (all in place)
+
+| Need | Covered by | Status |
+|---|---|---|
+| React/TS UI in `apps/mobile`, `packages/ui` | `frontend-dev` agent + `react-developer`, `typescript-developer`, `web-styling`, `engineering-principles` | ✅ |
+| Pure TS packages (`core`, parsers, categorisation, db) | `typescript-developer` + `engineering-principles` (and `node-developer` for the tooling) | ✅ |
+| Capacitor 8, Android project, plugins, share target, lifecycle | **`mobile-dev` agent + `capacitor-mobile` skill** (created 2026-12-15) | ✅ |
+| Android Kotlin native plugin (LiteRT-LM, coroutines, WorkManager) | `capacitor-mobile` §4 and §6. `kotlin-developer` covers language idioms only (it's server-focused). | ✅ |
+| Mobile security (MASVS), Maestro E2E, Bitrise | `capacitor-mobile` §7–§9 | ✅ |
+| Gradle/AGP, R8, LiteRT-LM, intent/permission security, edge-to-edge | **Google `android-skills` plugin v1.0.27** (official, Apache 2.0, 44 skills), installed 2026-12-15 and wired into `mobile-dev`'s detection table | ✅ |
+| PRs | `pr-template` skill (global rule) | ✅ |
+| Routing agents to this stack | Project [`CLAUDE.md`](../CLAUDE.md) (stack, agents, architecture rules, git workflow, definition of done) + global `~/.claude/CLAUDE.md` now routes mobile work to `mobile-dev` | ✅ |
+
+**What was created:**
+- `~/.claude/skills/capacitor-mobile/SKILL.md` is grounded in the
+  [Capacitor Android plugin guide](https://capacitorjs.com/docs/plugins/android),
+  [Android security](https://developer.android.com/privacy-and-security/security-best-practices),
+  [backup best practices](https://developer.android.com/privacy-and-security/risks/backup-best-practices),
+  [LiteRT-LM Android](https://ai.google.dev/edge/litert-lm/android),
+  [Maestro WebViews](https://docs.maestro.dev/platform-support/web-views) and
+  [OWASP MASVS](https://mas.owasp.org/MASVS/).
+- `~/.claude/agents/mobile-dev.md` preloads `engineering-principles` +
+  `capacitor-mobile` and detects React/TS skills
+  ([subagent format](https://code.claude.com/docs/en/sub-agents)).
+
+**Existing skill packs found online:**
+
+| Source | Decision |
+|---|---|
+| **Google `android/skills`** (official) | **Recommended add-on.** Reputable, and it complements our skill on the native side. [repo](https://github.com/android/skills) · [docs](https://developer.android.com/tools/agents/android-skills) |
+| **Capawesome `capawesome-team/skills`** (MIT, ~30 skills) | **Reference only.** Good quality, but vendor-focused (steers toward their plugins and cloud). [announcement](https://capawesome.io/blog/announcing-open-source-ai-agent-skills-for-capacitor/) |
+| **Capgo `capgo-skills`** (~55 skills) | **Not installed.** Google warns that large third-party skill collections can be untested or malicious, which fits our security stance. [listing](https://skills.sh/cap-go/capgo-skills) |
+
+*Rejected:* stretching `frontend-dev` and the server-focused `kotlin-developer`
+to cover native work. That gives no guidance on Capacitor plugins, Android
+security or on-device AI, which is where this app's risk is.
+
+## 9. Changes this makes to `idea.md`
+
+- §6 tooling: "IndexedDB via Dexie" is replaced by **SQLite + SQLCipher +
+  Drizzle on both Android and the web** (D7).
+- §7: the embedding step is **EmbeddingGemma 2 (270M) via LiteRT-LM** on
+  Android, and Transformers.js only on the web (D10).
+- §9: Bitrise uses **pnpm + Turborepo** (D16).
+
+## 10. Delivery: Jira, branches and feature flags
+
+| # | Decision | Why | Rejected |
+|---|---|---|---|
+| D17 | **Jira:** a company-managed Scrum project **Checkzy, key `CHE`**, shown on one **"Personal Projects"** Scrum board (filter `project in (CHE, …)`). Checkzy gets its own swimlane and quick filter. | Jira derives ticket ids from the project key, so `CHE-123` needs its own project. A multi-project board gives one place for every personal project, and each future project gets its own key. Company-managed is required because team-managed projects allow only their single built-in board. | Using SCRUM/"Yiachy" for everything (ids would be `SCRUM-n`); a team-managed CHE project (can't join a shared board) |
+| D18 | **Git:** `feature → develop → main`. Branch off `develop` as `feat/{ticket-id}-{description}` with a **lowercase** id (`feat/che-123-import-capitec-statement`). Delete after merging to `develop`. Release PRs go `develop → main`. | Clean history, ticket traceability from branch to PR to Jira (Jira links branches whose names contain the key), and `main` always equals what Bitrise shipped | Trunk-based development (fine later, but a release branch suits Play-track releases); GitFlow release/hotfix branches (more ceremony than a solo project needs) |
+| D19 | **Feature flags:** local, typed, build-time flags (`apps/mobile/src/app/flags.ts`) for `ai` and `ask` | No backend or accounts, and nothing leaves the phone | **LaunchDarkly:** its SDK makes network calls and sends device context to a third party, which breaks the privacy promise and costs money for no v1 benefit. Revisit if a backend ever exists. |
+
+- **Set up 2026-12-15:** [Personal Projects board](https://lukepadiachy.atlassian.net/jira/software/c/projects/CHE/boards/3/backlog) (board 3, filter 10002 `project in (CHE)`, swimlanes = Spaces, quick filter Checkzy).
+- Rules live in the project [`CLAUDE.md`](../CLAUDE.md). The v1 ticket breakdown
+  (12 tickets: 4 setup + 8 features, each with UI and logic, design deep links
+  and "Test it" criteria) is in [`tickets.md`](./tickets.md).
+- [Jira branch/commit linking](https://support.atlassian.com/jira-software-cloud/docs/reference-issues-in-your-development-work/) ·
+  [Team- vs company-managed projects](https://support.atlassian.com/jira-software-cloud/docs/what-are-team-managed-and-company-managed-projects/)

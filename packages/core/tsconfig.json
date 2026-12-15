@@ -1,0 +1,4 @@
+{
+  "extends": "@checkzy/config/tsconfig/base.json",
+  "include": ["src", "*.config.ts"]
+}

@@ -1,0 +1,27 @@
+{
+  "name": "@checkzy/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Checkzy design system: brand tokens (light + dark), Tailwind v4 theme, components and Rand formatting.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@checkzy/config": "workspace:*",
+    "@types/react": "19.3.3",
+    "eslint": "10.17.0",
+    "react": "19.3.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

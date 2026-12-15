@@ -1,0 +1,104 @@
+/*
+ * Checkzy brand tokens (design canvas v1, "Checkzy tokens" board).
+ * Raw values live in --ck-* variables; @theme inline maps them into Tailwind
+ * utilities (bg-bg, text-muted, bg-primary, ...) so dark mode is one variable swap.
+ */
+@source "./components";
+
+:root {
+  color-scheme: light;
+  --ck-bg: #f6f7f5;
+  --ck-surface: #ffffff;
+  --ck-text: #0b1f1c;
+  --ck-muted: #4b5e5a;
+  --ck-line: #e2e7e5;
+  --ck-primary: #0f766e;
+  --ck-on-primary: #ffffff;
+  --ck-primary-soft: #e6f4f1;
+  --ck-amber: #f59e0b;
+  --ck-on-amber: #0b1f1c;
+  --ck-amber-soft: #fef3c7;
+  --ck-danger: #b91c1c;
+  --ck-on-danger: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ck-bg: #0b1514;
+    --ck-surface: #12201e;
+    --ck-text: #e8f0ee;
+    --ck-muted: #9fb3ae;
+    --ck-line: #22332f;
+    --ck-primary: #5eead4;
+    --ck-on-primary: #0b1514;
+    --ck-primary-soft: #123a35;
+    --ck-amber: #fbbf24;
+    --ck-on-amber: #0b1514;
+    --ck-amber-soft: #2e2208;
+    --ck-danger: #fca5a5;
+    --ck-on-danger: #0b1514;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ck-bg: #0b1514;
+  --ck-surface: #12201e;
+  --ck-text: #e8f0ee;
+  --ck-muted: #9fb3ae;
+  --ck-line: #22332f;
+  --ck-primary: #5eead4;
+  --ck-on-primary: #0b1514;
+  --ck-primary-soft: #123a35;
+  --ck-amber: #fbbf24;
+  --ck-on-amber: #0b1514;
+  --ck-amber-soft: #2e2208;
+  --ck-danger: #fca5a5;
+  --ck-on-danger: #0b1514;
+}
+
+@theme inline {
+  --color-bg: var(--ck-bg);
+  --color-surface: var(--ck-surface);
+  --color-text: var(--ck-text);
+  --color-muted: var(--ck-muted);
+  --color-line: var(--ck-line);
+  --color-primary: var(--ck-primary);
+  --color-on-primary: var(--ck-on-primary);
+  --color-primary-soft: var(--ck-primary-soft);
+  --color-amber: var(--ck-amber);
+  --color-on-amber: var(--ck-on-amber);
+  --color-amber-soft: var(--ck-amber-soft);
+  --color-danger: var(--ck-danger);
+  --color-on-danger: var(--ck-on-danger);
+
+  --font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+
+  /* Type scale from the tokens board (rem, so it follows the system font size). */
+  --text-money-xl: 2.75rem;
+  --text-money-xl--line-height: 1.1;
+  --text-title: 1.625rem;
+  --text-title--line-height: 1.2;
+  --text-heading: 1rem;
+  --text-body: 0.9375rem;
+  --text-meta: 0.8125rem;
+
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+  }
+
+  /* Money and headings use Space Grotesk with tabular figures so columns line up. */
+  .font-display {
+    font-variant-numeric: tabular-nums;
+  }
+}

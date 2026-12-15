@@ -1,0 +1,10 @@
+{
+  "name": "@checkzy/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Drizzle schema, migrations and SQLCipher-backed repositories implementing core ports.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

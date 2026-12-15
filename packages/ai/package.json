@@ -1,0 +1,10 @@
+{
+  "name": "@checkzy/ai",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "@checkzy/ai facade: LlmService and EmbeddingService adapters, web implementation, model catalogue.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

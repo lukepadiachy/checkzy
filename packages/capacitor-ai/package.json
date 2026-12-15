@@ -1,0 +1,10 @@
+{
+  "name": "@checkzy/capacitor-ai",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Native Capacitor plugin (Kotlin, LiteRT-LM) for on-device embeddings and generation.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
