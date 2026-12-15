@@ -13,14 +13,17 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@capacitor-community/sqlite": "8.1.1",
     "@capacitor/android": "8.7.1",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.7.1",
     "@capacitor/splash-screen": "8.0.2",
     "@checkzy/core": "workspace:*",
+    "@checkzy/db": "workspace:*",
     "@checkzy/ui": "workspace:*",
     "@tanstack/react-query": "5.108.7",
     "@tanstack/react-router": "1.171.0",
+    "jeep-sqlite": "2.8.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

@@ -1,0 +1,60 @@
+import { sql } from "drizzle-orm";
+import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+
+/*
+ * The on-device schema. Money is always integer cents (CHECK-enforced, because SQLite would
+ * otherwise happily store 12.5). Dates are ISO "YYYY-MM-DD" text, so string order is date order
+ * and the (date, id) index serves both date ranges and newest-first paging.
+ */
+
+const ISO_DATE_GLOB = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]";
+
+export const categories = sqliteTable("categories", {
+  id: text("id").primaryKey(),
+  label: text("label").notNull(),
+  sortOrder: integer("sort_order").notNull(),
+});
+
+export const statements = sqliteTable(
+  "statements",
+  {
+    id: text("id").primaryKey(),
+    bankId: text("bank_id").notNull(),
+    periodStart: text("period_start").notNull(),
+    periodEnd: text("period_end").notNull(),
+    importedAt: text("imported_at").notNull(),
+  },
+  (table) => [index("statements_period_end_idx").on(table.periodEnd)],
+);
+
+export const transactions = sqliteTable(
+  "transactions",
+  {
+    id: text("id").primaryKey(),
+    statementId: text("statement_id").references(() => statements.id, { onDelete: "cascade" }),
+    date: text("date").notNull(),
+    description: text("description").notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    balanceCents: integer("balance_cents"),
+    categoryId: text("category_id").references(() => categories.id, { onDelete: "set null" }),
+  },
+  (table) => [
+    // Transactions list (newest first, keyset paging) and every date-range query (Home).
+    index("transactions_date_id_idx").on(table.date, table.id),
+    // Category filter and per-category history, newest first.
+    index("transactions_category_date_idx").on(table.categoryId, table.date, table.id),
+    // Deleting a statement cascades to its rows.
+    index("transactions_statement_idx").on(table.statementId),
+    check("transactions_amount_is_cents", sql`typeof(${table.amountCents}) = 'integer'`),
+    check(
+      "transactions_balance_is_cents",
+      sql`${table.balanceCents} IS NULL OR typeof(${table.balanceCents}) = 'integer'`,
+    ),
+    check("transactions_date_is_iso", sql`${table.date} GLOB '${sql.raw(ISO_DATE_GLOB)}'`),
+  ],
+);
+
+export const settings = sqliteTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});

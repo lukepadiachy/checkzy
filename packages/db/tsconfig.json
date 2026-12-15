@@ -1,0 +1,8 @@
+{
+  "extends": "@checkzy/config/tsconfig/base.json",
+  "compilerOptions": {
+    // node:sqlite backs the repository tests; runtime code only uses globalThis.crypto.
+    "types": ["node"]
+  },
+  "include": ["src", "migrations/meta/*.json", "*.config.ts"]
+}

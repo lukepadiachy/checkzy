@@ -5,3 +5,6 @@ packages:
 # the root "prepare" script runs `lefthook install` explicitly.
 allowBuilds:
   lefthook: false
+  # drizzle-kit (dev only) pulls esbuild; its platform binary arrives as an optional
+  # dependency, so the postinstall check is not needed.
+  esbuild: false
