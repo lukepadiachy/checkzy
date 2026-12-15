@@ -50,7 +50,7 @@ function BackdropGlass() {
       aria-hidden="true"
       focusable="false"
       viewBox="0 0 300 300"
-      className="pointer-events-none absolute top-[12%] -right-[22%] -z-10 w-[95%] text-on-brand opacity-10"
+      className="pointer-events-none absolute top-[13%] -right-[14%] -z-10 w-[88%] text-on-brand opacity-10"
       fill="none"
     >
       <circle cx="130" cy="130" r="105" stroke="currentColor" strokeWidth="34" />
