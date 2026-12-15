@@ -15,10 +15,12 @@
     "check:arch": "depcruise apps packages --config .dependency-cruiser.cjs",
     "android:sync": "turbo run build --filter=mobile && pnpm --filter mobile exec cap sync android",
     "android:run": "pnpm android:sync && pnpm --filter mobile exec cap run android",
-    "android:build": "pnpm android:sync && cd apps/mobile/android && ./gradlew assembleDebug"
+    "android:build": "pnpm android:sync && cd apps/mobile/android && ./gradlew assembleDebug",
+    "prepare": "if [ -e .git ] && [ -z \"$CI\" ]; then lefthook install; fi"
   },
   "devDependencies": {
     "dependency-cruiser": "18.9.1",
+    "lefthook": "2.3.2",
     "turbo": "2.11.14",
     "typescript": "6.0.3"
   }
