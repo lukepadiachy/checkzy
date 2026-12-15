@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand colours (packages/ui tokens: ck-primary and ck-amber, light theme). -->
+    <color name="checkzy_emerald">#0F766E</color>
+    <color name="checkzy_amber">#F59E0B</color>
+    <color name="checkzy_mark">#FFFFFF</color>
+
+    <!-- Launch splash (CHE-13). values-night swaps the background and wordmark. -->
+    <color name="splash_background">@color/checkzy_emerald</color>
+    <!-- Same as the background in light mode (invisible); an emerald disc in dark mode.
+         Kept in both so the mark is the same size in light and dark. -->
+    <color name="splash_icon_background">@color/checkzy_emerald</color>
+    <color name="splash_wordmark">#E6F4F1</color>
+
+    <!-- Window behind the WebView, matching the ck-bg token so the hand-off never flashes white. -->
+    <color name="window_background">#F6F7F5</color>
+</resources>

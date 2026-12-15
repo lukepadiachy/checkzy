@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive-icon foreground: white glass, amber tick, no background (the layer below supplies emerald). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="@string/mark_glass_ring"
+        android:strokeColor="@color/checkzy_mark"
+        android:strokeWidth="7" />
+    <path
+        android:pathData="@string/mark_tick"
+        android:strokeColor="@color/checkzy_amber"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="7" />
+    <path
+        android:pathData="@string/mark_handle"
+        android:strokeColor="@color/checkzy_mark"
+        android:strokeLineCap="round"
+        android:strokeWidth="8" />
+</vector>
