@@ -5,3 +5,11 @@ packages:
 # the root "prepare" script runs `lefthook install` explicitly.
 allowBuilds:
   lefthook: false
+  # drizzle-kit (dev only) pulls esbuild; its platform binary arrives as an optional
+  # dependency, so the postinstall check is not needed.
+  esbuild: false
+overrides:
+  # jeep-sqlite 2.8.0 (browser SQLite for `pnpm dev` only) bundles the sql.js 1.11.0 JS glue,
+  # but its "^1.11.0" range resolves a newer sql.js whose wasm no longer links with that glue
+  # (LinkError at startup). The dev server serves this wasm (apps/mobile/vite.config.ts).
+  "jeep-sqlite>sql.js": "1.11.0"

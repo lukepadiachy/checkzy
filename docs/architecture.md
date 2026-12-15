@@ -106,6 +106,13 @@ flowchart LR
   Keystore. `android:allowBackup="false"` plus data-extraction rules, so
   financial data never goes into cloud or adb backups. Backups are **only** our
   user-held encrypted export.
+  *As built (CHE-4):* on first run the app generates a random 256-bit key and
+  hands it once to the SQLite plugin, which keeps it in EncryptedSharedPreferences
+  (AES-256-GCM) under an Android Keystore master key. It is used as a SQLCipher
+  raw key (`x'…'`, no PBKDF2 stretching) and is never read back into JavaScript.
+  Capacitor's `loggingBehavior` is `none`, because its debug logging would
+  otherwise print plugin arguments (including that key) to logcat. The web build
+  uses jeep-sqlite (IndexedDB, unencrypted) on the dev server only.
 - **WebView hardening.** A strict Content Security Policy (`connect-src`
   limited to the model host), no remote code, no analytics or ads SDKs.
 - **Accessible and fast to start.** Routes are lazy-loaded. Targets are at least
@@ -229,6 +236,9 @@ then `pnpm turbo run lint typecheck test build` (`web` job) and `pnpm android:sy
    not, switch E2E to Appium.
 4. **Drizzle + SQLCipher on Android 36.** Run migrations, check encryption is
    on, and benchmark 5 years of transactions (about 25k rows).
+   **Done in CHE-4** (emulator, API 37): migrations run at startup, the pulled
+   file is not readable by `sqlite3`, and every Home/Transactions query on
+   24,926 rows takes under 10 ms. Evidence: [`images/che-4/verification.md`](./images/che-4/verification.md).
 
 ## 8. Dev agents and skills (all in place)
 

@@ -1,0 +1,28 @@
+# CHE-4 main journey: a category change is saved on the device and survives a restart.
+# Needs a build with the developer tools (to load the fake sample rows):
+#   VITE_CHECKZY_DEV_TOOLS=true pnpm android:build
+#   adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+#   maestro --device emulator-5554 test apps/mobile/.maestro/che-4-category-survives-restart.yaml
+# Selectors are visible text / accessibility labels (Maestro reads the WebView through them).
+appId: za.co.checkzy.app
+---
+- launchApp:
+    clearState: true
+- tapOn: "Settings"
+- tapOn: "Load sample rows"
+- assertVisible: "Loaded 9 sample rows"
+# The panel also shows a "Transactions" label; the tab is the one below the buttons.
+- tapOn:
+    text: "Transactions"
+    below: "Time queries"
+- tapOn: "SAMPLE FOOD 0000"
+- assertVisible: "Needs a category"
+- tapOn: "Change category"
+- tapOn: "Takeaways"
+- tapOn: "Save category"
+- assertVisible: "Takeaways"
+- stopApp
+- launchApp
+- tapOn: "Transactions"
+- tapOn: "SAMPLE FOOD 0000"
+- assertVisible: "Takeaways"

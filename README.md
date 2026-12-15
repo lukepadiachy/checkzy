@@ -108,6 +108,8 @@ pnpm turbo run lint typecheck test build   # the same checks the PR's web job ru
 | `pnpm android:build` | …and builds a debug APK (`apps/mobile/android/app/build/outputs/apk/debug/`) |
 | `pnpm android:run` | …and installs and launches it on a phone or emulator |
 | `pnpm --filter mobile exec cap run android -l --external` | Live reload on the phone |
+| `VITE_CHECKZY_DEV_TOOLS=true pnpm android:build` | A test APK with **Developer tools** on Settings: load fake sample data (9 rows or 5 years, about 25 000 rows) and time the queries. Normal builds leave the tools out. `pnpm dev` always has them. |
+| `pnpm --filter @checkzy/db db:generate` | Writes a new database migration after a change to `packages/db/src/schema.ts` |
 
 ---
 

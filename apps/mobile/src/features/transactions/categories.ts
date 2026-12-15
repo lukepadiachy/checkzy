@@ -19,8 +19,9 @@ import {
 } from "@checkzy/ui";
 
 /**
- * The category picker's list (13 Category picker), in design order. CHE-8 moves the
- * category ids into core/categorisation; the icons stay with the UI.
+ * The category picker's list (13 Category picker), in design order. The same ids are seeded
+ * into the database by packages/db/migrations/0001_seed_categories.sql (a test keeps them in
+ * sync). CHE-8 moves the ids into core/categorisation; the icons stay with the UI.
  */
 export const CATEGORIES = [
   { id: "groceries", label: "Groceries", Icon: CartIcon },
@@ -44,7 +45,8 @@ export const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number];
 export type CategoryId = Category["id"];
 
-export function findCategory(id: CategoryId | null): Category | undefined {
+/** Accepts any stored id: an id the picker does not know shows as "needs a category". */
+export function findCategory(id: string | null): Category | undefined {
   return CATEGORIES.find((category) => category.id === id);
 }
 

@@ -1,0 +1,32 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { createTestContainer, renderApp } from "../test-utils";
+
+describe("Developer tools on Settings (dev builds)", () => {
+  it("loads the readable sample rows and records it in settings", async () => {
+    const user = userEvent.setup();
+    const { container } = await renderApp("/settings", await createTestContainer({ seed: false }));
+    const panel = await screen.findByRole("region", { name: "Developer tools" });
+    expect(await within(panel).findByText("16")).toBeInTheDocument(); // categories
+
+    await user.click(within(panel).getByRole("button", { name: "Load sample rows" }));
+
+    expect(await within(panel).findByText("Loaded 9 sample rows")).toBeInTheDocument();
+    expect(await container.transactions.count()).toBe(9);
+    expect(await container.settings.get("dev.sampleData")).toBe("readable");
+    expect(await within(panel).findByText("readable")).toBeInTheDocument();
+  });
+
+  it("times the queries and lists each one", async () => {
+    const user = userEvent.setup();
+    await renderApp("/settings");
+    const panel = await screen.findByRole("region", { name: "Developer tools" });
+
+    await user.click(within(panel).getByRole("button", { name: "Time queries" }));
+
+    const table = await within(panel).findByRole("table", { name: "Query timings in milliseconds" });
+    expect(within(table).getByText("Home: this month summary")).toBeInTheDocument();
+    expect(within(table).getByText("Transactions: newest 50")).toBeInTheDocument();
+  });
+});

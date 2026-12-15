@@ -16,4 +16,6 @@ export interface RawTransaction {
 export interface Transaction extends RawTransaction {
   readonly id: string;
   readonly categoryId: CategoryId | null;
+  /** The imported statement this row came from; null for rows not tied to a statement. */
+  readonly statementId: string | null;
 }
