@@ -1,0 +1,142 @@
+# PR checks (docs/architecture.md D16/D20). The job names `validate`, `web` and
+# `android` are the required status checks in the main/develop rulesets:
+# renaming a job silently breaks branch protection, so update the rulesets too.
+name: PR checks
+
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+# Every event (including a title edit) re-runs all three jobs. Skipping web or
+# android on `edited` would cancel the real run and report them as skipped,
+# which a required check treats as passing.
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/git
+          persist-credentials: false
+
+      # Untrusted values (branch names, PR title) reach the script only through
+      # env vars, never ${{ }} inside `run`, to prevent script injection.
+      - name: Branch name follows the flow
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: tools/git/check-branch.sh "$HEAD_REF" "$BASE_REF"
+
+      - name: PR title has a ticket id
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [[ "$HEAD_REF" == dependabot/* ]]; then
+            echo "Dependabot PR: ticket id not required."
+            exit 0
+          fi
+          if [[ ! "$PR_TITLE" =~ CHE-[0-9]+ ]]; then
+            echo "::error title=PR title needs a ticket id::Include the Jira ticket id in the PR title, e.g. 'CHE-123: import Capitec statement'."
+            exit 1
+          fi
+          echo "PR title OK."
+
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable pnpm (version from package.json "packageManager")
+        run: |
+          corepack enable
+          echo "PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+
+      - name: Cache pnpm store
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.PNPM_STORE }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - name: Cache Turborepo
+        uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint (incl. architecture rules), typecheck, test, build
+        run: pnpm turbo run lint typecheck test build
+
+  android:
+    name: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable pnpm (version from package.json "packageManager")
+        run: |
+          corepack enable
+          echo "PNPM_STORE=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+
+      - name: Cache pnpm store
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.PNPM_STORE }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21" # Capacitor 8 requires JDK 21
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # No push workflow runs on the default branch, so let PR runs write the
+          # cache (scoped to the PR) or later pushes to the same PR start cold.
+          cache-read-only: false
+
+      - name: Web build + Capacitor sync
+        run: pnpm android:sync
+
+      - name: Debug APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checkzy-debug-apk
+          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error
