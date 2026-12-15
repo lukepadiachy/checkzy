@@ -61,6 +61,9 @@ const PAIRS: readonly (readonly [string, string, number])[] = [
   ["on-danger", "danger", NORMAL_TEXT],
   ["muted", "line", NORMAL_TEXT],
   ["muted", "primary-soft", NORMAL_TEXT],
+  // 01 Welcome: white text on the brand teal and on its chips.
+  ["on-brand", "brand", NORMAL_TEXT],
+  ["on-brand", "brand-deep", NORMAL_TEXT],
   // Focus rings and selected borders are non-text UI (WCAG 1.4.11).
   ["primary", "surface", NON_TEXT],
 ];
