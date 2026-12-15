@@ -1,12 +1,18 @@
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import type { SqliteDriver, SqlRow, SqlStatement } from "../driver";
+
+/*
+ * Loaded at run time rather than imported, so bundlers never see "node:sqlite": the app's
+ * jsdom screen tests use this too, and Vite refuses Node built-ins in a browser environment.
+ */
+const { DatabaseSync: Database } = process.getBuiltinModule("node:sqlite");
 
 /**
  * Test double for the device connection: real SQLite (Node's built-in), same driver contract,
  * so repository tests exercise the real Drizzle SQL. Not exported to the app bundle.
  */
 export function createNodeSqliteDriver(path = ":memory:"): SqliteDriver & { readonly database: DatabaseSync } {
-  const database = new DatabaseSync(path);
+  const database: DatabaseSync = new Database(path);
   database.exec("PRAGMA foreign_keys = ON");
 
   const params = ({ params: values }: SqlStatement) => values as SQLInputValue[];

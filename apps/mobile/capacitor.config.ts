@@ -12,6 +12,13 @@ const config: CapacitorConfig = {
     backgroundColor: "#00000000",
   },
   plugins: {
+    CapacitorSQLite: {
+      // SQLCipher on. The passphrase is kept in EncryptedSharedPreferences under an
+      // Android Keystore master key (AES-256-GCM); see packages/db/src/encryption-secret.ts.
+      androidIsEncryption: true,
+      // No biometric gate on opening the database (would block every cold start).
+      androidBiometric: { biometricAuth: false, biometricTitle: "", biometricSubTitle: "" },
+    },
     SplashScreen: {
       // The app hides the splash as soon as the first screen renders (AppShell);
       // this is only the safety net if that never happens.

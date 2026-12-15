@@ -8,7 +8,7 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   merchant: string;
   cents: number;
-  current: CategoryId | null;
+  current: string | null;
   onSave: (category: CategoryId) => void;
 };
 

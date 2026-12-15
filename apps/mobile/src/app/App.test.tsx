@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { renderApp } from "./test-utils";
+import { createTestContainer, renderApp } from "./test-utils";
 
 const TAB_NAMES = ["Home", "Transactions", "Subscriptions", "Settings"] as const;
 
@@ -16,7 +16,7 @@ function expectOnlyActiveTab(active: (typeof TAB_NAMES)[number]) {
 
 describe("App shell", () => {
   it("shows the branded Home screen with Home highlighted", async () => {
-    renderApp();
+    await renderApp();
 
     expect(await screen.findByRole("heading", { level: 1, name: "Checkzy" })).toBeInTheDocument();
     expect(screen.getByText("Check where your money goes.")).toBeInTheDocument();
@@ -31,7 +31,7 @@ describe("App shell", () => {
     ["Home", "Checkzy"],
   ] as const)("moves to %s and highlights only that tab", async (tab, heading) => {
     const user = userEvent.setup();
-    renderApp(tab === "Home" ? "/settings" : "/");
+    await renderApp(tab === "Home" ? "/settings" : "/");
     await screen.findByRole("navigation", { name: "Main" });
 
     await user.click(screen.getByRole("link", { name: tab }));
@@ -41,16 +41,16 @@ describe("App shell", () => {
   });
 
   it("keeps Transactions highlighted on a transaction's detail screen", async () => {
-    renderApp("/transactions/sample-1");
+    await renderApp("/transactions/sample-1");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Sample Grocer" })).toBeInTheDocument();
     expectOnlyActiveTab("Transactions");
   });
 });
 
-describe("Transactions placeholder flow", () => {
-  it("groups the sample rows under labelled day sections", async () => {
-    renderApp("/transactions");
+describe("Transactions flow", () => {
+  it("groups the stored rows under labelled day sections, newest first", async () => {
+    await renderApp("/transactions");
 
     const day = await screen.findByRole("region", { name: "Wed 11 Dec" });
     expect(within(day).getByRole("link", { name: /Sample Grocer/ })).toBeInTheDocument();
@@ -58,7 +58,7 @@ describe("Transactions placeholder flow", () => {
 
   it("opens a row's detail, and the header back button returns to the list", async () => {
     const user = userEvent.setup();
-    renderApp("/transactions");
+    await renderApp("/transactions");
 
     await user.click(await screen.findByRole("link", { name: /Sample Grocer/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Sample Grocer" })).toBeInTheDocument();
@@ -69,7 +69,7 @@ describe("Transactions placeholder flow", () => {
 
   it("closes the category sheet on Android back and stays on the detail screen", async () => {
     const user = userEvent.setup();
-    const { router, backStack } = renderApp("/transactions/sample-1");
+    const { router, backStack } = await renderApp("/transactions/sample-1");
     await user.click(await screen.findByRole("button", { name: "Change category" }));
     expect(screen.getByRole("dialog", { name: "Choose a category" })).toBeInTheDocument();
     expect(backStack.size).toBe(1);
@@ -86,9 +86,9 @@ describe("Transactions placeholder flow", () => {
     expect(screen.getByText("Groceries")).toBeInTheDocument();
   });
 
-  it("saves a new category from the sheet", async () => {
+  it("saves a new category to the database from the sheet", async () => {
     const user = userEvent.setup();
-    renderApp("/transactions/sample-2");
+    const { container } = await renderApp("/transactions/sample-2");
     expect(await screen.findByText("Needs a category")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Change category" }));
@@ -96,12 +96,86 @@ describe("Transactions placeholder flow", () => {
     await user.click(screen.getByRole("button", { name: "Save category" }));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByText("Takeaways")).toBeInTheDocument();
+    expect(await screen.findByText("Takeaways")).toBeInTheDocument();
+    expect((await container.transactions.findById("sample-2"))?.categoryId).toBe("takeaways");
+  });
+
+  it("still shows the changed category after the app is closed and opened again", async () => {
+    const user = userEvent.setup();
+    const first = await renderApp("/transactions/sample-2");
+    await user.click(await screen.findByRole("button", { name: "Change category" }));
+    await user.click(screen.getByRole("radio", { name: "Takeaways" }));
+    await user.click(screen.getByRole("button", { name: "Save category" }));
+    await screen.findByText("Takeaways");
+    first.unmount();
+
+    // Same database, fresh app: nothing cached in memory.
+    await renderApp("/transactions", first.container);
+
+    const row = await screen.findByRole("link", { name: /SAMPLE FOOD 0000/ });
+    expect(within(row).getByText("Takeaways")).toBeInTheDocument();
   });
 
   it("explains a missing transaction instead of crashing", async () => {
-    renderApp("/transactions/does-not-exist");
+    await renderApp("/transactions/does-not-exist");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Transaction not found" })).toBeInTheDocument();
+  });
+});
+
+describe("Transactions screen states", () => {
+  it("shows the empty state when nothing has been imported", async () => {
+    await renderApp("/transactions", await createTestContainer({ seed: false }));
+
+    expect(await screen.findByText("No transactions yet")).toBeInTheDocument();
+  });
+
+  it("shows a loading state while the database opens", async () => {
+    const container = await createTestContainer();
+    await renderApp(
+      "/transactions",
+      { ...container, transactions: { ...container.transactions, listNewestFirst: () => new Promise(() => undefined) } },
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Loading your transactions");
+  });
+
+  it("shows an error with a retry that recovers", async () => {
+    const user = userEvent.setup();
+    const container = await createTestContainer();
+    let fail = true;
+    const listNewestFirst: typeof container.transactions.listNewestFirst = (options) =>
+      fail ? Promise.reject(new Error("database locked")) : container.transactions.listNewestFirst(options);
+    await renderApp("/transactions", { ...container, transactions: { ...container.transactions, listNewestFirst } });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your transactions");
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("link", { name: /Sample Grocer/ })).toBeInTheDocument();
+  });
+
+  it("pages older transactions in on demand", async () => {
+    const user = userEvent.setup();
+    const container = await createTestContainer({ seed: false });
+    await container.transactions.saveAll(
+      Array.from({ length: 60 }, (_, index) => ({
+        id: `p-${String(index).padStart(2, "0")}`,
+        date: "2024-12-01",
+        description: `SAMPLE ROW ${String(index).padStart(2, "0")}`,
+        amount: { cents: -100 },
+        balance: null,
+        categoryId: null,
+        statementId: null,
+      })),
+    );
+    await renderApp("/transactions", container);
+    expect(await screen.findByRole("link", { name: /SAMPLE ROW 59/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /SAMPLE ROW 00/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show older transactions" }));
+
+    expect(await screen.findByRole("link", { name: /SAMPLE ROW 00/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show older transactions" })).not.toBeInTheDocument();
   });
 });

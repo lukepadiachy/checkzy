@@ -1,21 +1,23 @@
 import { Amount, Button, Card, ScreenHeader } from "@checkzy/ui";
 import { useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { findCategory, type CategoryId } from "./categories";
+import { useContainer } from "../../app/container-context";
+import { findCategory } from "./categories";
 import { CategorySheet } from "./CategorySheet";
-import { findSampleTransaction } from "./sample-transactions";
+import { formatDay } from "./format-day";
+import { useSetCategory, useTransaction } from "./queries";
 import { TransactionRowTile } from "./TransactionRowTile";
 
 /**
- * Shell placeholder for a transaction (content from 12 Transaction detail), so the back
- * button can be shown: sheet closes first, then back to the list. Real data in CHE-8;
- * the category change is kept in memory only.
+ * 12 Transaction detail (shell): the stored transaction and its category, which can be
+ * changed and is saved to the on-device database. CHE-8 completes this screen.
  */
 export function TransactionDetailScreen({ id }: { id: string }) {
   const router = useRouter();
   const canGoBack = useCanGoBack();
-  const transaction = findSampleTransaction(id);
-  const [category, setCategory] = useState<CategoryId | null>(transaction?.category ?? null);
+  const { clock } = useContainer();
+  const query = useTransaction(id);
+  const setCategory = useSetCategory(id);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   function goBack() {
@@ -23,7 +25,33 @@ export function TransactionDetailScreen({ id }: { id: string }) {
     else void router.navigate({ to: "/transactions" });
   }
 
-  if (transaction === undefined) {
+  if (query.isPending) {
+    return (
+      <div className="flex flex-col">
+        <ScreenHeader title="Transaction" onBack={goBack} backLabel="Back to Transactions" />
+        <p role="status" className="px-4 text-body text-muted">
+          Loading…
+        </p>
+      </div>
+    );
+  }
+
+  if (query.isError) {
+    return (
+      <div className="flex flex-col">
+        <ScreenHeader title="Transaction" onBack={goBack} backLabel="Back to Transactions" />
+        <Card tone="callout" role="alert" className="mx-4 flex flex-col items-start gap-3 p-4">
+          <p className="text-heading font-bold">Could not load this transaction</p>
+          <Button variant="secondary" fullWidth={false} onClick={() => void query.refetch()}>
+            Try again
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
+  const transaction = query.data;
+  if (transaction === null) {
     return (
       <div className="flex flex-col">
         <ScreenHeader title="Transaction not found" onBack={goBack} backLabel="Back to Transactions" />
@@ -32,17 +60,15 @@ export function TransactionDetailScreen({ id }: { id: string }) {
     );
   }
 
-  const categoryLabel = findCategory(category)?.label;
+  const categoryLabel = findCategory(transaction.categoryId)?.label;
   return (
     <div className="flex flex-col">
-      <ScreenHeader title={transaction.merchant} onBack={goBack} backLabel="Back to Transactions" />
+      <ScreenHeader title={transaction.description} onBack={goBack} backLabel="Back to Transactions" />
       <div className="flex flex-col gap-4 px-4">
         <Card className="flex items-center gap-3 p-4">
-          <TransactionRowTile category={category} />
-          <p className="min-w-0 flex-1 text-meta text-muted">
-            {transaction.day} · {transaction.time}
-          </p>
-          <Amount cents={transaction.cents} className="text-title" />
+          <TransactionRowTile category={transaction.categoryId} />
+          <p className="min-w-0 flex-1 text-meta text-muted">{formatDay(transaction.date, clock.now())}</p>
+          <Amount cents={transaction.amount.cents} className="text-title" />
         </Card>
 
         <section aria-labelledby="statement-label" className="flex flex-col gap-2">
@@ -50,7 +76,7 @@ export function TransactionDetailScreen({ id }: { id: string }) {
             On your statement
           </h2>
           <p className="rounded-control bg-line/60 px-4 py-3 font-mono text-meta break-words text-text">
-            {transaction.statementText}
+            {transaction.description}
           </p>
         </section>
 
@@ -65,6 +91,7 @@ export function TransactionDetailScreen({ id }: { id: string }) {
             variant="tonal"
             fullWidth={false}
             aria-label="Change category"
+            disabled={setCategory.isPending}
             onClick={() => {
               setSheetOpen(true);
             }}
@@ -72,15 +99,22 @@ export function TransactionDetailScreen({ id }: { id: string }) {
             Change
           </Button>
         </Card>
+        {setCategory.isError ? (
+          <p role="alert" className="px-1 text-body text-danger">
+            Could not save the category. Try again.
+          </p>
+        ) : null}
       </div>
 
       <CategorySheet
         open={sheetOpen}
         onOpenChange={setSheetOpen}
-        merchant={transaction.merchant}
-        cents={transaction.cents}
-        current={category}
-        onSave={setCategory}
+        merchant={transaction.description}
+        cents={transaction.amount.cents}
+        current={transaction.categoryId}
+        onSave={(categoryId) => {
+          setCategory.mutate(categoryId);
+        }}
       />
     </div>
   );

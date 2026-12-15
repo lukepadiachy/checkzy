@@ -9,14 +9,17 @@ type Props = {
   container: Container;
   /** Shared with the Android back-button bridge (main.tsx). Tests can pass their own. */
   backStack?: BackStack;
+  /** Tests pass one with retries off, so error states show at once. */
+  queryClient?: QueryClient;
   children: ReactNode;
 };
 
-export function Providers({ container, backStack, children }: Props) {
+export function Providers({ container, backStack, queryClient: givenQueryClient, children }: Props) {
   // Data is local (SQLite), so there is nothing to refetch on window focus.
-  const [queryClient] = useState(
+  const [ownQueryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } }),
   );
+  const queryClient = givenQueryClient ?? ownQueryClient;
   const [ownBackStack] = useState(createBackStack);
   return (
     <ContainerContext value={container}>
