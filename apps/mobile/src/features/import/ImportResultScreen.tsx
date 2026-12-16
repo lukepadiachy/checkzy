@@ -1,8 +1,8 @@
-import type { ImportSummary } from "@checkzy/core";
-import { Button, Card, CheckIcon, ChevronRightIcon, formatDateRange, formatRand, WarningIcon } from "@checkzy/ui";
+import type { ImportSummary, RecurringSummary } from "@checkzy/core";
+import { Button, Card, CheckIcon, ChevronRightIcon, formatDateRange, formatRand, RecurringIcon, WarningIcon } from "@checkzy/ui";
 import { Link } from "@tanstack/react-router";
 import { NEEDS_CATEGORY } from "../transactions/transactions-search";
-import { countTransactions, formatPercent } from "./format";
+import { countTransactions, formatPercent, recurringNews } from "./format";
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -13,8 +13,40 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** 07 Import result. The debit-order card arrives with subscription detection (CHE-9). */
-export function ImportResultScreen({ summary, onDone }: { summary: ImportSummary; onDone: () => void }) {
+/** The amber "We found N debit orders and subscriptions" card on 07. */
+function RecurringCard({ summary, onSee }: { summary: RecurringSummary; onSee: () => void }) {
+  const count = summary.count === 1 ? "1 debit order or subscription" : `${String(summary.count)} debit orders and subscriptions`;
+  return (
+    <Card tone="callout" role="region" aria-labelledby="recurring-found-title" className="flex flex-col gap-2 p-4">
+      <h2 id="recurring-found-title" className="flex items-center gap-2 text-meta font-bold text-on-amber-soft">
+        <RecurringIcon aria-hidden="true" className="size-4 shrink-0" />
+        We found {count}
+      </h2>
+      <p className="font-display text-title font-bold tabular-nums">
+        {formatRand(summary.monthlyTotal.cents)}
+        <span className="font-sans text-body font-normal">/month</span>
+      </p>
+      <p className="text-meta text-on-amber-soft">
+        That's {formatRand(summary.yearlyTotal.cents)} a year.{recurringNews(summary)}
+      </p>
+      <Button variant="highlight" onClick={onSee} className="mt-1">
+        See them
+        <ChevronRightIcon aria-hidden="true" className="size-5" />
+      </Button>
+    </Card>
+  );
+}
+
+/** 07 Import result, with the debit-order card when anything recurring is active. */
+export function ImportResultScreen({
+  summary,
+  onDone,
+  onSeeSubscriptions,
+}: {
+  summary: ImportSummary;
+  onDone: () => void;
+  onSeeSubscriptions: () => void;
+}) {
   const { statement } = summary;
   const needsCategory = summary.transactionCount - summary.categorisedCount;
   return (
@@ -28,6 +60,8 @@ export function ImportResultScreen({ summary, onDone }: { summary: ImportSummary
           {countTransactions(summary.transactionCount)} · {formatDateRange(statement.periodStart, statement.periodEnd)} · {summary.bankName}
         </p>
       </div>
+
+      {summary.recurring !== null && <RecurringCard summary={summary.recurring} onSee={onSeeSubscriptions} />}
 
       <div className="mt-2 grid grid-cols-2 gap-2.5">
         <Stat label="Money in" value={formatRand(summary.moneyIn.cents)} />

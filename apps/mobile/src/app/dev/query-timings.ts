@@ -1,4 +1,12 @@
-import type { TransactionRepository } from "@checkzy/core";
+import {
+  addDays as addIsoDays,
+  cycleFor,
+  detectRecurring,
+  LOOKBACK_DAYS,
+  type ChargeHistory,
+  type PaydayRule,
+  type TransactionRepository,
+} from "@checkzy/core";
 import { addYears, startOfMonth, toIsoDate } from "./dates";
 
 export type QueryTiming = {
@@ -80,4 +88,31 @@ export async function runQueryTimings(
 
 export function formatTiming({ name, firstMs, medianMs, rows }: QueryTiming): string {
   return `${name}: first ${firstMs.toFixed(1)} ms, median ${medianMs.toFixed(1)} ms (${rows} rows)`;
+}
+
+/** Times recurring detection as the phone runs it: reading the money-out rows over the bridge, then DetectRecurring in the WebView. */
+export async function runDetectionTimings(
+  history: ChargeHistory,
+  today: Date,
+  rule: PaydayRule,
+  now: () => number = () => performance.now(),
+): Promise<QueryTiming[]> {
+  const todayIso = toIsoDate(today);
+  const from = addIsoDays(todayIso, -LOOKBACK_DAYS);
+  const loads: number[] = [];
+  const detects: number[] = [];
+  let charges: Awaited<ReturnType<ChargeHistory["chargesSince"]>> = [];
+  let series = 0;
+  for (let run = 0; run < RUNS_PER_QUERY; run += 1) {
+    const started = now();
+    charges = await history.chargesSince(from);
+    loads.push(now() - started);
+    const detectStarted = now();
+    series = detectRecurring(charges, { today: todayIso, cycle: cycleFor(rule, todayIso) }).length;
+    detects.push(now() - detectStarted);
+  }
+  return [
+    { name: "Subscriptions: read money-out rows", firstMs: loads[0] ?? 0, medianMs: median(loads), rows: charges.length },
+    { name: "Subscriptions: DetectRecurring", firstMs: detects[0] ?? 0, medianMs: median(detects), rows: series },
+  ];
 }

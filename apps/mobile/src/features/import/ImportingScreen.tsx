@@ -24,9 +24,11 @@ function detail(step: ImportStep, progress: ProgressView, status: Step["status"]
       return progress.found === null ? "Looking through the pages" : `${String(progress.found)} found`;
     case "categorising":
       return `${String(progress.categorised)} of ${String(progress.found ?? 0)}`;
-    case "subscriptions":
-      if (status !== "current") return "Done";
-      return progress.saving ? "Saving your transactions" : "Arrives in a later update";
+    case "subscriptions": {
+      const found = progress.recurringFound === null ? "Looking for debit orders" : `${String(progress.recurringFound)} found`;
+      if (status !== "current") return found;
+      return progress.saving ? `${found} · saving your transactions` : found;
+    }
     default: {
       const unhandled: never = step;
       throw new Error(`Unhandled step: ${String(unhandled)}`);

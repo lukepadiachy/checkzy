@@ -2,23 +2,28 @@ import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
 import { createImportCategoriser, merchantNormaliser } from "@checkzy/categorisation";
 import {
   createStatementImporter,
+  createSubscriptionHunter,
   type CategoryRepository,
+  type ChargeHistory,
   type Clock,
   type MerchantNormaliser,
   type MerchantRuleRepository,
   type PdfTextExtractor,
   type RecurringLookup,
   type RecurringSummarySource,
+  type ReminderScheduler,
   type SettingsRepository,
   type SharedStatementSource,
   type StatementImporter,
   type StatementRepository,
+  type SubscriptionHunter,
+  type SubscriptionStateRepository,
   type TransactionRepository,
 } from "@checkzy/core";
 import { createStore, openCapacitorSqlite, type SqliteDriver } from "@checkzy/db";
 import { createStatementParsers } from "@checkzy/statement-parsers";
 import { Capacitor } from "@capacitor/core";
-import { noRecurringTransactionsYet, noRecurringYet } from "./adapters/no-recurring-yet";
+import { createReminderScheduler } from "./adapters/local-notification-reminders";
 import { createSharedStatements } from "./adapters/statement-share";
 import { webCryptoHasher } from "./adapters/web-crypto-hasher";
 import { createWorkerPdfTextExtractor } from "./adapters/worker-pdf-text-extractor";
@@ -44,10 +49,18 @@ export interface Container {
   readonly sharedStatements: SharedStatementSource;
   /** Merchant names from bank descriptions (Home's top merchants, transaction detail, merchant rules). */
   readonly merchants: MerchantNormaliser;
-  /** Debit orders and subscriptions for the Home callout; empty until CHE-9. */
+  /** Debit orders and subscriptions for the Home callout (the subscription hunter). */
   readonly recurring: RecurringSummarySource;
-  /** Which rows get the "Recurring" badge; none until CHE-9. */
+  /** Which rows get the "Recurring" badge (the subscription hunter). */
   readonly recurringTransactions: RecurringLookup;
+  /** Money-out rows recurring detection reads. */
+  readonly chargeHistory: ChargeHistory;
+  /** The user's cancelled / ignored / reminder choices. */
+  readonly subscriptionStates: SubscriptionStateRepository;
+  /** DetectRecurring computed on read and cached per data revision (Subscriptions, Home, Transactions, Import). */
+  readonly subscriptions: SubscriptionHunter;
+  /** Local notifications on Android; nothing in the browser. */
+  readonly reminders: ReminderScheduler;
 }
 
 /** The plugin stores it as databases/checkzySQLite.db in the app's private storage. */
@@ -83,11 +96,20 @@ export function createContainer(overrides: Partial<Container> = {}): Container {
     pdfTextExtractor: overrides.pdfTextExtractor ?? createWorkerPdfTextExtractor(),
     sharedStatements: overrides.sharedStatements ?? createSharedStatements(),
     merchants: merchantNormaliser,
-    recurring: noRecurringYet,
-    recurringTransactions: noRecurringTransactionsYet,
+    reminders: overrides.reminders ?? createReminderScheduler(),
     ...store,
     ...overrides,
   };
+  // Built from the final repositories, like the importer, so tests share one database.
+  const subscriptions =
+    overrides.subscriptions ??
+    createSubscriptionHunter({
+      history: base.chargeHistory,
+      states: base.subscriptionStates,
+      settings: base.settings,
+      clock: base.clock,
+      merchants: base.merchants,
+    });
   // Built from the final repositories, so a test container's importer writes to the test database.
   const statementImporter =
     overrides.statementImporter ??
@@ -100,6 +122,13 @@ export function createContainer(overrides: Partial<Container> = {}): Container {
       statements: base.statements,
       transactions: base.transactions,
       clock: base.clock,
+      findRecurring: (incoming) => subscriptions.summariseWith(incoming),
     });
-  return { ...base, statementImporter };
+  return {
+    ...base,
+    subscriptions,
+    recurring: overrides.recurring ?? subscriptions,
+    recurringTransactions: overrides.recurringTransactions ?? subscriptions,
+    statementImporter,
+  };
 }

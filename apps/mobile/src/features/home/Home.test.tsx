@@ -142,12 +142,21 @@ describe("Home: populated (the ticket example, 16 December, payday the 25th)", (
     expect(card.getByText("R82.50 over the last 3 months")).toBeInTheDocument();
   });
 
-  it("has no AI summary card (CHE-11) and no debit order callout until CHE-9 finds some", async () => {
+  it("has no AI summary card (CHE-11)", async () => {
     await homeWithSample();
     await heroCard();
 
     expect(screen.queryByText("This cycle, in short")).not.toBeInTheDocument();
-    expect(screen.queryByText(/in debit orders/)).not.toBeInTheDocument();
+  });
+
+  it("shows the debit order callout from real detection (CHE-9) and it opens Subscriptions", async () => {
+    const user = userEvent.setup();
+    const { router } = await homeWithSample();
+
+    const callout = await screen.findByRole("link", { name: /\/mo in debit orders/ });
+    await user.click(callout);
+
+    expect(router.state.location.pathname).toBe("/subscriptions");
   });
 });
 
@@ -164,7 +173,7 @@ describe("Home: spent more than came in", () => {
 });
 
 describe("Home: subscriptions callout", () => {
-  const found: RecurringSummary = { count: 4, monthlyTotal: { cents: 221_398 }, wentUp: 1, possibleDuplicates: 1, newCount: 1 };
+  const found: RecurringSummary = { count: 4, monthlyTotal: { cents: 221_398 }, yearlyTotal: { cents: 2_656_776 }, wentUp: 1, possibleDuplicates: 1, newCount: 1 };
 
   it("shows the callout when the recurring summary has items, and it opens Subscriptions", async () => {
     const user = userEvent.setup();

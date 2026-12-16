@@ -5,6 +5,7 @@ import { IMPORT_PATH } from "../features/import/statement-picker";
 import { isOnboardingPath } from "../features/onboarding/steps";
 import { AppShell } from "./AppShell";
 import { hideLaunchSplash } from "./launch-splash";
+import { ReminderIntake } from "./ReminderIntake";
 import { ShareIntake } from "./ShareIntake";
 
 /**
@@ -26,6 +27,7 @@ export function RootLayout() {
   return (
     <>
       <ShareIntake />
+      <ReminderIntake />
       {fullScreen ? <Outlet /> : <AppShell />}
     </>
   );

@@ -1,19 +1,23 @@
-import { DEFAULT_PAYDAY_RULE } from "@checkzy/core";
+import { DEFAULT_PAYDAY_RULE, remindersFor, syncReminders, reminderNotificationId } from "@checkzy/core";
 import { Button, Card } from "@checkzy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useAppSettings } from "../app-settings";
 import { useContainer } from "../container-context";
 import { perfEntries } from "../perf-log";
-import { formatTiming, runQueryTimings, type QueryTiming } from "./query-timings";
+import { formatTiming, runDetectionTimings, runQueryTimings, type QueryTiming } from "./query-timings";
 import {
   DEV_SETTING_KEYS,
   loadFiveYearHistory,
   loadHomeSample,
   loadLongList,
   loadReadableSample,
+  loadSubscriptionsSample,
   loadTransactionsSample,
 } from "./seed";
+
+/** Seconds until the dev-only test reminder fires. */
+const TEST_REMINDER_SECONDS = 10;
 
 const LOG_PREFIX = "[checkzy-perf]";
 
@@ -103,6 +107,52 @@ export function DevToolsPanel() {
       return `Loaded ${count} rows`;
     });
 
+  const actionDeps = {
+    subscriptions: container.subscriptions,
+    states: container.subscriptionStates,
+    reminders: container.reminders,
+    clock: container.clock,
+  };
+
+  const loadSubscriptions = () =>
+    act("Load Subscriptions sample", async () => {
+      const count = await loadSubscriptionsSample(container, container.clock, payday ?? DEFAULT_PAYDAY_RULE);
+      await syncReminders(actionDeps);
+      return `Loaded ${count} Subscriptions sample rows`;
+    });
+
+  const timeDetection = () =>
+    act("Time subscription detection", async () => {
+      const results = await runDetectionTimings(container.chargeHistory, container.clock.now(), payday ?? DEFAULT_PAYDAY_RULE);
+      setTimings(results);
+      for (const result of results) console.info(`${LOG_PREFIX} ${formatTiming(result)}`);
+      return results.map(formatTiming).join("; ");
+    });
+
+  // Dev only: the first active subscription's reminder, due in 10 seconds, alongside the real ones.
+  const testReminder = () =>
+    act("Test reminder", async () => {
+      let permission = await container.reminders.permission();
+      if (permission === "prompt") permission = await container.reminders.requestPermission();
+      if (permission !== "granted") return `Notifications not allowed (${permission})`;
+      const overview = await container.subscriptions.overview();
+      const [first] = [...overview.needsAttention, ...overview.active];
+      if (first === undefined) return "No active subscription to remind about";
+      const now = container.clock.now();
+      const real = remindersFor([...overview.needsAttention, ...overview.active], now);
+      const at = new Date(now.getTime() + TEST_REMINDER_SECONDS * 1_000);
+      const test = {
+        notificationId: reminderNotificationId(`dev-test:${first.id}`),
+        subscriptionId: first.id,
+        name: first.name,
+        amount: first.chargeAmount,
+        chargeDate: first.nextCharge,
+        at,
+      };
+      await container.reminders.replaceAll([...real, test]);
+      return `Test reminder for ${first.name} at ${at.toLocaleTimeString("en-ZA")}`;
+    });
+
   const timeQueries = () =>
     act("Time queries", async () => {
       const results = await runQueryTimings(container.transactions, container.clock.now());
@@ -150,6 +200,15 @@ export function DevToolsPanel() {
       </Button>
       <Button variant="secondary" disabled={busy !== null} onClick={() => void loadFiveThousand()}>
         Load 5,000 rows
+      </Button>
+      <Button variant="secondary" disabled={busy !== null} onClick={() => void loadSubscriptions()}>
+        Load Subscriptions sample
+      </Button>
+      <Button variant="secondary" disabled={busy !== null} onClick={() => void timeDetection()}>
+        Time subscription detection
+      </Button>
+      <Button variant="secondary" disabled={busy !== null} onClick={() => void testReminder()}>
+        Test reminder in 10 seconds
       </Button>
       <Button variant="secondary" disabled={busy !== null} onClick={() => void timeQueries()}>
         Time queries

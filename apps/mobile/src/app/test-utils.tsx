@@ -5,6 +5,9 @@ import {
   type Clock,
   type PaydayRule,
   type PdfTextExtractor,
+  type Reminder,
+  type ReminderPermission,
+  type ReminderScheduler,
   type SharedStatement,
   type SharedStatementSource,
   type StatementPage,
@@ -73,6 +76,35 @@ export function fakeSharedStatements(): SharedStatementSource & { share(shared: 
   };
 }
 
+/** A notification scheduler the test drives: set what Android answers, read what was scheduled, tap a reminder. */
+export function fakeReminders(permission: ReminderPermission = "granted", afterPrompt: ReminderPermission = permission) {
+  const state = { permission, prompts: 0, scheduled: [] as readonly Reminder[] };
+  const listeners = new Set<(id: string) => void>();
+  const scheduler: ReminderScheduler = {
+    permission: () => Promise.resolve(state.permission),
+    requestPermission: () => {
+      state.prompts += 1;
+      state.permission = afterPrompt;
+      return Promise.resolve(state.permission);
+    },
+    replaceAll: (reminders) => {
+      state.scheduled = reminders;
+      return Promise.resolve();
+    },
+    listenForOpens: (onOpen) => {
+      listeners.add(onOpen);
+      return Promise.resolve(() => listeners.delete(onOpen));
+    },
+  };
+  return {
+    scheduler,
+    state,
+    tap(subscriptionId: string) {
+      for (const listener of listeners) listener(subscriptionId);
+    },
+  };
+}
+
 /** A synthetic fixture PDF as the File the system picker hands over. */
 export function fixtureFile(name: string): File {
   return new File([readFixture(name)], name, { type: "application/pdf" });
@@ -98,6 +130,7 @@ export async function createTestContainer({
     clock: testClock,
     pdfTextExtractor: nodePdfTextExtractor,
     sharedStatements: fakeSharedStatements(),
+    reminders: fakeReminders().scheduler,
     ...createTestStore({ merchants: merchantNormaliser }),
     ...overrides,
   });

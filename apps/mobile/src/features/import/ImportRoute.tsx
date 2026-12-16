@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useBackHandler } from "../../app/back-stack-context";
+import { useSyncReminders } from "../subscriptions/queries";
 import { HOME_PATH } from "../../app/paths";
 import { ImportingScreen } from "./ImportingScreen";
 import { ImportProblemScreen } from "./ImportProblemScreen";
@@ -18,6 +19,7 @@ export function ImportRoute() {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const queryClient = useQueryClient();
+  const syncReminders = useSyncReminders();
   const picker = useStatementPicker((file) => {
     session.start(toPickedStatementFile(file));
   });
@@ -32,11 +34,13 @@ export function ImportRoute() {
     void router.navigate({ to: HOME_PATH, replace: true });
   };
 
-  // New rows change every list: refresh them once an import has saved.
+  // New rows change every list and can move next charges: refresh them and reschedule reminders once an import has saved.
   const saved = state.status === "done" ? state.summary.statement.id : null;
   useEffect(() => {
-    if (saved !== null) void queryClient.invalidateQueries();
-  }, [saved, queryClient]);
+    if (saved === null) return;
+    void queryClient.invalidateQueries();
+    syncReminders();
+  }, [saved, queryClient, syncReminders]);
 
   // Leaving /import (e.g. to the uncategorised list) forgets a finished import, so coming back starts fresh; a running (or saving) one is kept.
   useEffect(
@@ -78,7 +82,16 @@ export function ImportRoute() {
           }}
         />
       )}
-      {state.status === "done" && <ImportResultScreen summary={state.summary} onDone={goHome} />}
+      {state.status === "done" && (
+        <ImportResultScreen
+          summary={state.summary}
+          onDone={goHome}
+          onSeeSubscriptions={() => {
+            session.reset();
+            void router.navigate({ to: "/subscriptions", replace: true });
+          }}
+        />
+      )}
       {state.status === "problem" && (
         <ImportProblemScreen
           reason={state.reason}
