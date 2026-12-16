@@ -1,43 +1,100 @@
-import { Button, Card, formatCycleRange, ListIcon, LockIcon, UploadIcon } from "@checkzy/ui";
-import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useAppSettings, useCycle } from "../../app/app-settings";
-import { useContainer } from "../../app/container-context";
-import { countTransactions } from "../import/format";
+import { cycleFor, type CycleSummary, type PaydayRule } from "@checkzy/core";
+import { Button, Card, formatCycleRange, LockIcon, UploadIcon } from "@checkzy/ui";
+import { useNavigate } from "@tanstack/react-router";
+import { useAppSettings } from "../../app/app-settings";
+import { useToday } from "../../app/today";
 import { IMPORT_PATH } from "../import/statement-picker";
-import { transactionKeys } from "../transactions/queries";
+import { BankFeesCard } from "./BankFeesCard";
+import { useHomeSummary } from "./queries";
+import { RecurringCallout } from "./RecurringCallout";
+import { SafeToSpendCard } from "./SafeToSpendCard";
+import { TopMerchantsCard } from "./TopMerchantsCard";
+import { WhereItWentCard } from "./WhereItWentCard";
 
-function useTransactionCount() {
-  const { transactions } = useContainer();
-  return useQuery({ queryKey: [...transactionKeys.all, "count"], queryFn: () => transactions.count() });
-}
-
-/** 10 Home, empty state, until the first import. The dashboard (09 Home) arrives in CHE-7. */
+/** 09 Home (the payday-cycle dashboard), or 10 Home empty until the first import. */
 export function HomeScreen() {
   const settings = useAppSettings();
-  const cycle = useCycle(settings.data?.payday ?? null);
-  const count = useTransactionCount();
+  const payday = settings.data?.payday ?? null;
   const navigate = useNavigate();
   const openImport = () => {
     void navigate({ to: IMPORT_PATH });
   };
+  // Onboarding always saves a payday before Home (router gate), so null only shows while settings load.
+  if (payday === null) return <Loading />;
+  return <Dashboard payday={payday} onImport={openImport} />;
+}
+
+function Dashboard({ payday, onImport }: { payday: PaydayRule; onImport: () => void }) {
+  const today = useToday();
+  const query = useHomeSummary(payday, today);
+  const cycle = cycleFor(payday, today);
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex flex-col gap-0.5 px-4 pt-4 pb-3">
-        <p className="text-meta text-muted">Hey there</p>
-        {cycle !== null && (
+      <header className="flex items-start justify-between gap-3 px-4 pt-4 pb-3">
+        <div className="flex flex-col gap-0.5">
+          <p className="text-meta text-muted">Hey there</p>
           <p className="font-display text-title font-bold">
             <span className="sr-only">Your cycle: </span>
             {formatCycleRange(cycle.start, cycle.end)}
           </p>
+        </div>
+        {query.data?.kind === "ready" && (
+          <button
+            type="button"
+            onClick={onImport}
+            aria-label="Import statement"
+            className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <UploadIcon aria-hidden="true" className="size-5" />
+          </button>
         )}
       </header>
-      {count.isPending ? null : count.isSuccess && count.data > 0 ? (
-        <Imported count={count.data} onImport={openImport} />
+      {query.isPending ? (
+        <Loading />
+      ) : query.isError ? (
+        <LoadError onRetry={() => void query.refetch()} />
+      ) : query.data.kind === "empty" ? (
+        <Empty onImport={onImport} />
       ) : (
-        <Empty onImport={openImport} />
+        <Populated summary={query.data.summary} />
       )}
+    </div>
+  );
+}
+
+function Populated({ summary }: { summary: CycleSummary }) {
+  return (
+    <div className="flex flex-col gap-3 px-4">
+      <h1 className="sr-only">Home</h1>
+      <SafeToSpendCard summary={summary} />
+      {summary.recurring !== null && <RecurringCallout summary={summary.recurring} />}
+      <WhereItWentCard breakdown={summary.breakdown} />
+      <TopMerchantsCard merchants={summary.merchants} />
+      <BankFeesCard fees={summary.fees} />
+    </div>
+  );
+}
+
+function Loading() {
+  return (
+    <div role="status" className="flex flex-col gap-3 px-4" aria-label="Loading your cycle">
+      <div aria-hidden="true" className="h-44 animate-pulse rounded-card bg-line motion-reduce:animate-none" />
+      <div aria-hidden="true" className="h-64 animate-pulse rounded-card bg-line motion-reduce:animate-none" />
+    </div>
+  );
+}
+
+function LoadError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="px-4">
+      <Card tone="callout" role="alert" className="flex flex-col items-start gap-3 p-4">
+        <p className="text-heading font-bold">Could not work out your cycle</p>
+        <p className="text-body">Your transactions are still safe on your phone. Try again.</p>
+        <Button variant="secondary" fullWidth={false} onClick={onRetry}>
+          Try again
+        </Button>
+      </Card>
     </div>
   );
 }
@@ -63,32 +120,6 @@ function Empty({ onImport }: { onImport: () => void }) {
         <LockIcon aria-hidden="true" className="size-3.5" />
         Takes about 10 seconds. Stays on your phone.
       </p>
-    </section>
-  );
-}
-
-/** Interim until the CHE-7 dashboard: what is imported, and the way to more. */
-function Imported({ count, onImport }: { count: number; onImport: () => void }) {
-  return (
-    <section aria-labelledby="home-imported-title" className="flex flex-col gap-3 px-4">
-      <h1 id="home-imported-title" className="sr-only">
-        Home
-      </h1>
-      <Card className="flex flex-col items-start gap-3 p-4">
-        <ListIcon aria-hidden="true" className="size-6 text-primary" />
-        <p className="text-heading font-bold">{countTransactions(count)} on your phone</p>
-        <p className="text-body text-muted">Your spending dashboard is coming in the next update.</p>
-        <Link
-          to="/transactions"
-          className="inline-flex min-h-12 items-center font-semibold text-primary focus-visible:outline-2 focus-visible:outline-primary"
-        >
-          See transactions
-        </Link>
-      </Card>
-      <Button variant="secondary" onClick={onImport}>
-        <UploadIcon aria-hidden="true" className="size-5" />
-        Import another statement
-      </Button>
     </section>
   );
 }

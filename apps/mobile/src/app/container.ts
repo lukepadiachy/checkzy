@@ -1,10 +1,12 @@
 import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
-import { createRuleCategoriser } from "@checkzy/categorisation";
+import { createRuleCategoriser, merchantNormaliser } from "@checkzy/categorisation";
 import {
   createStatementImporter,
   type CategoryRepository,
   type Clock,
+  type MerchantNormaliser,
   type PdfTextExtractor,
+  type RecurringSummarySource,
   type SettingsRepository,
   type SharedStatementSource,
   type StatementImporter,
@@ -14,6 +16,7 @@ import {
 import { createStore, openCapacitorSqlite, type SqliteDriver } from "@checkzy/db";
 import { createStatementParsers } from "@checkzy/statement-parsers";
 import { Capacitor } from "@capacitor/core";
+import { noRecurringYet } from "./adapters/no-recurring-yet";
 import { createSharedStatements } from "./adapters/statement-share";
 import { webCryptoHasher } from "./adapters/web-crypto-hasher";
 import { createWorkerPdfTextExtractor } from "./adapters/worker-pdf-text-extractor";
@@ -35,6 +38,10 @@ export interface Container {
   readonly statementImporter: StatementImporter;
   /** PDFs shared into the app (Android share sheet / "Open with"); nothing in the browser. */
   readonly sharedStatements: SharedStatementSource;
+  /** Merchant names from bank descriptions (Home's top merchants). */
+  readonly merchants: MerchantNormaliser;
+  /** Debit orders and subscriptions for the Home callout; empty until CHE-9. */
+  readonly recurring: RecurringSummarySource;
 }
 
 /** The plugin stores it as databases/checkzySQLite.db in the app's private storage. */
@@ -68,6 +75,8 @@ export function createContainer(overrides: Partial<Container> = {}): Container {
     clock: systemClock,
     pdfTextExtractor: overrides.pdfTextExtractor ?? createWorkerPdfTextExtractor(),
     sharedStatements: overrides.sharedStatements ?? createSharedStatements(),
+    merchants: merchantNormaliser,
+    recurring: noRecurringYet,
     ...store,
     ...overrides,
   };
