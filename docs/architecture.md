@@ -34,7 +34,7 @@ needs checking against a real build, it's marked **verify**.
 | D9 | On-device LLM | **LiteRT-LM Kotlin API** (`com.google.ai.edge.litertlm:litertlm-android`, **version pinned**, never `latest.release`) inside our own Capacitor plugin. Models: **Gemma 4 E2B** (Smart) and **Gemma 3 1B** (Lite), as `.litertlm` files. | Google's maintained on-device runtime: the Kotlin API is stable, it uses the GPU when present, and it streams via Kotlin Flow. `engine.initialize()` can take about 10 s, so it runs on a coroutine and never on the UI thread. | WebLLM/WebGPU inside the WebView (unreliable on Android WebViews); MediaPipe LLM Inference (maintenance-only); a cloud LLM (breaks the privacy promise) | [LiteRT-LM on Android](https://ai.google.dev/edge/litert-lm/android) · [LiteRT-LM overview](https://developers.google.com/edge/litert-lm/overview) · [LiteRT-LM speed](https://developers.googleblog.com/en/blazing-fast-on-device-genai-with-litert-lm/) |
 | D10 | On-device embeddings | **EmbeddingGemma 2, 270M text-only** via LiteRT-LM (the same runtime), truncated to **256 dimensions** (Matryoshka) | It does most of the categorising work in tens to a few hundred MB, so one runtime serves both embeddings and the LLM. 256 dimensions keep merchant vectors small in SQLite. Apache 2.0 weights (**verify** on the model card). | A separate ONNX runtime on Android (a second native runtime); Transformers.js on Android (WebView performance). **Transformers.js is still used for the web build.** | [LiteRT-LM embedding models](https://developers.google.com/edge/litert-lm/embedding_models) · [EmbeddingGemma 2 announcement](https://developers.googleblog.com/en/google-ai-edge-with-embeddinggemma-2/) · [EmbeddingGemma 2 details](https://thenewstack.io/?p=22839452) |
 | D11 | Receiving shared PDFs | **As built (CHE-6): a small in-app plugin, `StatementSharePlugin` (Java, `apps/mobile/android`)**, with `SEND` and `VIEW` intent filters for `application/pdf`. `@capgo/capacitor-share-target` 8.0.70 was reviewed and not used: it copies on the main thread with no size limit, ignores `VIEW`, accepts any type and logs URIs. Originally planned: `@capgo/capacitor-share-target` (has a Capacitor 8 release, free) plus an Android `SEND` intent filter for `application/pdf` | Delivers "share from the Capitec app straight into Checkzy", the native advantage that was the reason for choosing Capacitor | Capawesome Share Target (needs their paid Insiders tier); older `send-intent` forks (Capacitor 5 era) | [@capgo/capacitor-share-target README](https://cdn.jsdelivr.net/npm/@capgo/capacitor-share-target@8.0.44/README.md) · [Capawesome Share Target](https://capawesome.io/plugins/share-target/) · [send-intent](https://github.com/supernotes/send-intent) |
-| D12 | Other device APIs | Official plugins: **`@capacitor/app`** (back button, lifecycle), **`@capacitor/filesystem`** (backups), **`@capacitor/local-notifications`** (payday and "debit order tomorrow" reminders), **`@capacitor/share`** (export a backup). A file-picker plugin for "Browse files" (**verify** a Capacitor 8 release; otherwise use `<input type=file>`, which works in the WebView). | Maintained by the Capacitor team, with no push server needed: reminders are scheduled locally | Firebase Cloud Messaging (would need a server and Google services for something local) | [Capacitor plugin docs](https://capacitorjs.com/docs/apis) |
+| D12 | Other device APIs | Official plugins: **`@capacitor/app`** (back button, lifecycle), **`@capacitor/filesystem`** (backups), **`@capacitor/local-notifications`** (payday and "debit order tomorrow" reminders), **`@capacitor/share`** (export a backup). A file-picker plugin for "Browse files" (**verify** a Capacitor 8 release; otherwise use `<input type=file>`, which works in the WebView). | Maintained by the Capacitor team, with no push server needed: reminders are scheduled locally. *As built (CHE-10):* backups need neither `@capacitor/filesystem` nor `@capacitor/share`. Saving uses a small in-app plugin, `BackupFilePlugin` (Java), that opens Android's own "Save to" dialog (`ACTION_CREATE_DOCUMENT`, Storage Access Framework, so no storage permission is needed). Restoring uses `<input type=file>`, which the WebView answers with the system picker. | Firebase Cloud Messaging (would need a server and Google services for something local) | [Capacitor plugin docs](https://capacitorjs.com/docs/apis) · [Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files) |
 | D13 | Unit and component tests | **Vitest + React Testing Library + jsdom**. Parser tests use **redacted real Capitec statements** as fixtures. | Vitest runs on Vite's own config, which keeps it fast in a Vite monorepo. RTL tests behaviour, not implementation. | Jest (separate transform pipeline) | [Vitest + RTL setup](https://www.robinwieruch.de/vitest-react-testing-library/) · [How to test React apps 2026](https://scrimba.com/articles/how-to-test-react-apps-2026/) |
 | D14 | End-to-end tests | **Maestro** YAML flows run against the debug APK on the emulator and the real phone (import → dashboard → subscriptions) | Simple YAML and command-line driven, it fits CLI-only development. The vendor lists Capacitor support (**verify** in a spike that WebView elements are reachable; fall back to Appium + chromedriver if not). | Playwright alone (its WebKit/Chromium is not the Capacitor WebView: no bridge or plugins); Detox (React Native only) | [Maestro README](https://raw.githubusercontent.com/mobile-dev-inc/maestro/main/README.md) · [Maestro frameworks list *(vendor)*](https://maestro.dev/insights/best-mobile-app-testing-frameworks) · [Capacitor E2E caveats](https://unpkg.com/@capgo/capgo-skills@1.2.1/skills/capacitor-testing/references/e2e.md) · [Maestro on real Android devices (AWS)](https://aws.amazon.com/blogs/devops/run-maestro-tests-on-real-android-devices-using-aws-device-farm/) |
 | D15 | Enforcing architecture | **dependency-cruiser** rules in CI (e.g. `core` can't import React, Capacitor or Drizzle) + ESLint (typescript-eslint, strict) | Clean architecture only lasts if the build enforces it | Convention only | [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) · [typescript-eslint](https://typescript-eslint.io/) |
@@ -171,6 +171,68 @@ Code: `packages/core/src/domain/recurring.ts` (detection) and `subscriptions.ts`
 | Next charge | The next expected date after the latest charge, before any weekend shift, moved on by whole periods until it is today or later. |
 | Reminder | 2 days before the next charge at 09:00 phone time (1 Jan reminds on 30 Dec), inexact (`setAndAllowWhileIdle`): no exact-alarm permission. Rescheduled at start-up, after each import and on every toggle, cancel, ignore or restore. |
 | Known limit | One series per merchant: two different debit orders from the same company show as one (the one that fits the newest charge). |
+
+### Backup, restore and delete (CHE-10)
+
+**Backup file format, v1** (`packages/core/src/domain/backup-file.ts`, `backup-data.ts`, `use-cases/backup.ts`). One binary file, `checkzy-backup-YYYY-MM-DD.checkzy`:
+
+| Offset | Bytes | Field |
+|---|---|---|
+| 0 | 7 | Magic `CHECKZY` (ASCII) |
+| 7 | 1 | Envelope format version (`1`) |
+| 8 | 1 | KDF id (`1` = PBKDF2-HMAC-SHA256) |
+| 9 | 4 | PBKDF2 iterations, unsigned big-endian (`600000`) |
+| 13 | 1 | Salt length (`16`) |
+| 14 | 16 | Salt, fresh random bytes per backup |
+| 30 | 1 | Nonce length (`12`) |
+| 31 | 12 | AES-GCM nonce, fresh random bytes per backup |
+| 43 | n + 16 | AES-256-GCM ciphertext and 128-bit tag. AAD = bytes 0 to 42 (the whole header) |
+| end - 32 | 32 | SHA-256 of everything before it |
+
+- **Crypto:** WebCrypto only (the WebView's BoringSSL on the phone, Node's in tests): no new dependency. The key is
+  PBKDF2-HMAC-SHA256 over the NFC-normalised passphrase, 600 000 iterations (the [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+  figure), 16-byte salt, to a non-extractable AES-256-GCM key (96-bit nonce, per [NIST SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38/d/final)). Argon2id was
+  rejected because WebCrypto does not offer it and a pure-JS version adds a dependency and is slow on mid-range phones.
+  A reader accepts 100 000 to 10 000 000 iterations, so a crafted header can neither weaken a restore nor hang it.
+- **Why a checksum as well as GCM:** GCM alone cannot tell a wrong passphrase from a damaged file. The unkeyed SHA-256
+  trailer is checked first. If it fails, the message is "This backup file is damaged". If it passes and GCM then fails,
+  the message is "That passphrase is wrong". The checksum is not a security control, because anyone can recompute it. Integrity and
+  authenticity come from GCM, so a forged checksum still ends in a refused restore.
+- **Plaintext:** UTF-8 JSON `{ format: "checkzy-backup", dataVersion: 1, createdAt, data }`. `data` is a logical export
+  of every user table: categories, statements, transactions (integer cents, no derived `merchant_key`, which the restore
+  recomputes), merchant rules, subscription states and settings. `lastBackupAt` is left out, because it describes this phone. The
+  SQLCipher key and any Keystore material are never part of it. The decoder checks every field (types, integer cents,
+  ISO dates, known statuses and sources) and that every row's category and statement exist in the file.
+- **Versions:** the envelope version and the data version are separate. A newer one of either is refused with "This
+  backup is from a newer version of Checkzy. Update the app, then try again." An older data version is upgraded step by
+  step in core (`UPGRADES`, empty while v1 is the only version). The restore then writes through the current schema, so
+  database migrations and backup versions never depend on each other.
+- **Passphrase rule:** at least 12 characters (counted as graphemes), not one character repeated, at most 1 024, typed
+  twice. The form states the rule before anything is typed. The passphrase is never stored, logged or sent anywhere.
+- **Restore:** signature, version, checksum, GCM and the data checks all pass before the database is touched. Then
+  `BackupDataStore.replaceAll` deletes and re-inserts every table in **one** plugin transaction (all or nothing; tested
+  with a bad row that rolls everything back). The restored file counts as the last backup. Afterwards every query is
+  dropped (payday and onboarding come from the file), and reminders are rescheduled.
+- **Backup reminder:** nudge when the last backup is **more than 30 days** old. If the user has never backed up, the
+  30 days count from the earliest import still on the phone. There is no nudge without any transaction, and none for
+  sample data with no statement.
+
+**Deleting one statement.** CHE-6 keeps a transaction's `statement_id` on the statement that first brought it in, so a
+plain cascade would also delete rows an overlapping statement still lists. Rows of the deleted statement whose date falls
+inside another statement of the **same bank and account** (`account_ref`) move to that statement (the earliest such
+period). Statement transaction ids are derived from account, date, description, amount and balance, so those rows are
+the same transactions that statement lists. Every other row of the deleted statement is deleted. All of this runs in one
+transaction. Merchant rules and subscription choices stay. Home, Transactions and Subscriptions refresh, and reminders
+are rescheduled. Tested with the synthetic October and 3-month fixtures in both import orders.
+
+**Delete all data.** Reminders are cancelled first, so a pending notification can't name a merchant after the data is
+gone. Then the store deletes the SQLCipher file (the plugin's `deleteDatabase`, while it still holds the connection),
+closes the connection and clears the Keystore-protected key (`clearEncryptionSecret`). Then any cached shared-PDF copies
+are removed (`StatementShare.releaseAll`). The web app then reloads from scratch, so no cached query, subscription-hunter
+result or connection survives. The start-up gate finds no settings and shows Welcome, and the next open creates a new
+key and an empty database. Model files arrive with CHE-11 and will join the same `DataEraser` list. Verified on the
+emulator with `run-as` (file inode and contents changed, key material changed, pending reminder cancelled):
+[`images/che-10/verification.md`](./images/che-10/verification.md).
 
 **AI summary and Ask:** the use cases compute numbers in SQL/TypeScript first.
 The LLM only *phrases* pre-computed facts (summary), or turns a question into a
