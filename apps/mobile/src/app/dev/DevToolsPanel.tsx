@@ -70,7 +70,8 @@ export function DevToolsPanel() {
       console.error(`${LOG_PREFIX} ${label} failed`, error);
     } finally {
       setBusy(null);
-      await queryClient.invalidateQueries();
+      // "all": Home and Transactions are not mounted here, and must not show their old data on return.
+      await queryClient.invalidateQueries({ refetchType: "all" });
     }
   }
 
@@ -169,7 +170,7 @@ export function DevToolsPanel() {
       </h2>
       <p className="text-meta text-muted">Test builds only. Sample data is fake.</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-meta">
-        <dt className="text-muted">Transactions</dt>
+        <dt className="text-muted">Transaction rows</dt>
         <dd>{status.data?.transactions.toLocaleString("en-ZA") ?? "…"}</dd>
         <dt className="text-muted">Categories</dt>
         <dd>{status.data?.categories ?? "…"}</dd>
@@ -183,6 +184,10 @@ export function DevToolsPanel() {
           Database error: {status.error.message}
         </p>
       ) : null}
+      {/* Above the buttons: below them the result is off-screen on a phone (and to Maestro). */}
+      <p role="status" className="text-meta">
+        {busy !== null && message === null ? `${busy}…` : message}
+      </p>
       <Button variant="secondary" disabled={busy !== null} onClick={() => void loadReadable()}>
         Load sample rows
       </Button>
@@ -213,9 +218,6 @@ export function DevToolsPanel() {
       <Button variant="secondary" disabled={busy !== null} onClick={() => void timeQueries()}>
         Time queries
       </Button>
-      <p role="status" className="text-meta">
-        {busy !== null && message === null ? `${busy}…` : message}
-      </p>
       <PerfEntries />
       {timings.length > 0 ? (
         <table className="w-full text-left text-caption">

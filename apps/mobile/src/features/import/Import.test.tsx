@@ -114,6 +114,31 @@ describe("importing a 3-month statement from the file picker", () => {
     expect(router.state.location.pathname).toBe("/");
   });
 
+  // CHE-16: Home's cached "empty" summary used to show for a moment after Go to Home, while it refetched.
+  it("Go to Home after an import never shows the stale empty Home", async () => {
+    const user = userEvent.setup();
+    const { queryClient } = await renderApp("/", await createTestContainer({ seed: false }));
+    await user.click(await screen.findByRole("button", { name: "Import statement" }));
+    await importFixture(user, FIXTURES.threeMonth);
+    await screen.findByRole("heading", { level: 1, name: "Sharp, all imported." }, SLOW);
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0);
+    });
+
+    // The refetch is quick here, so watch every DOM change rather than poll for the stale state.
+    let sawEmptyHome = false;
+    const observer = new MutationObserver(() => {
+      if (document.body.textContent.includes("Nothing to check yet")) sawEmptyHome = true;
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+    await user.click(screen.getByRole("button", { name: "Go to Home" }));
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Safe to spend" })).toBeInTheDocument();
+    observer.disconnect();
+    expect(sawEmptyHome).toBe(false);
+  });
+
   it("makes no network request (works offline)", async () => {
     const user = userEvent.setup();
     const fetchSpy = vi.spyOn(globalThis, "fetch");

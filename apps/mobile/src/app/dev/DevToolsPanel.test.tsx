@@ -18,6 +18,20 @@ describe("Developer tools on Settings (dev builds)", () => {
     expect(await within(panel).findByText("readable")).toBeInTheDocument();
   });
 
+  // CHE-16: below ten buttons the result was off-screen on a phone, so a tap seemed to do nothing.
+  it("shows the result under the summary, above the action buttons", async () => {
+    const user = userEvent.setup();
+    await renderApp("/settings", await createTestContainer({ seed: false }));
+    const panel = await screen.findByRole("region", { name: "Developer tools" });
+
+    await user.click(within(panel).getByRole("button", { name: "Load sample rows" }));
+
+    const status = await within(panel).findByRole("status");
+    expect(status).toHaveTextContent("Loaded 9 sample rows");
+    const firstButton = within(panel).getByRole("button", { name: "Load sample rows" });
+    expect(status.compareDocumentPosition(firstButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("loads the Home sample (three synthetic cycles) for the payday in settings", async () => {
     const user = userEvent.setup();
     const { container } = await renderApp("/settings", await createTestContainer({ seed: false }));
