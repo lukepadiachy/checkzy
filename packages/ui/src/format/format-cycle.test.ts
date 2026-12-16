@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCycleRange, formatDateRange, formatDayMonth } from "./format-cycle";
+import { formatCycleRange, formatDateRange, formatDayMonth, formatMonthRange } from "./format-cycle";
 
 describe("formatCycleRange", () => {
   it("shows a cycle with an arrow, without leading zeros", () => {
@@ -19,5 +19,15 @@ describe("formatDateRange", () => {
 
   it("shows both years across a new year", () => {
     expect(formatDateRange("2026-11-01", "2027-01-31")).toBe("1 Nov 2026 → 31 Jan 2027");
+  });
+});
+
+describe("formatMonthRange", () => {
+  it("shows months and the year once within a year", () => {
+    expect(formatMonthRange("2026-09-11", "2026-12-11")).toBe("Sep → Dec 2026");
+  });
+
+  it("shows both years across a new year", () => {
+    expect(formatMonthRange("2025-11-25", "2026-01-24")).toBe("Nov 2025 → Jan 2026");
   });
 });

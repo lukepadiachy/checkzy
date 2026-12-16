@@ -1,6 +1,6 @@
 import type { SharedStatement } from "@checkzy/core";
 import { describe, expect, it, vi } from "vitest";
-import { createNativeSharedStatements, noSharedStatements, type NativeSharedStatement, type StatementSharePlugin } from "./statement-share";
+import { createNativeSharedStatements, createSharedStatementCache, noSharedStatements, type NativeSharedStatement, type StatementSharePlugin } from "./statement-share";
 
 function fakePlugin() {
   let emit: (event: NativeSharedStatement) => void = () => undefined;
@@ -12,6 +12,7 @@ function fakePlugin() {
       return Promise.resolve({ remove });
     },
     release,
+    releaseAll: () => Promise.resolve(),
   };
   return {
     plugin,
@@ -72,5 +73,17 @@ describe("shared statements from Android", () => {
     const stop = await noSharedStatements.listen(onShared);
     stop();
     expect(onShared).not.toHaveBeenCalled();
+  });
+});
+
+describe("shared statement cache", () => {
+  it("asks Android to delete every waiting copy", async () => {
+    const releaseAll = vi.fn(() => Promise.resolve());
+    await createSharedStatementCache({ releaseAll }).eraseAll();
+    expect(releaseAll).toHaveBeenCalledOnce();
+  });
+
+  it("is a no-op in the browser", async () => {
+    await expect(createSharedStatementCache().eraseAll()).resolves.toBeUndefined();
   });
 });

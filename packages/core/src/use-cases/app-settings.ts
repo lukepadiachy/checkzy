@@ -12,6 +12,8 @@ export interface AppSettings {
 export const SETTINGS_KEYS = {
   payday: "payday",
   onboardingComplete: "onboardingComplete",
+  /** ISO date-time of the last backup saved (or restored from) on this phone; never backed up itself. */
+  lastBackupAt: "lastBackupAt",
 } as const;
 
 const LAST_WORKING_DAY_VALUE = "last-working-day";

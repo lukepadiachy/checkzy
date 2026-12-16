@@ -1,4 +1,4 @@
-import { DEFAULT_PAYDAY_RULE, remindersFor, syncReminders, reminderNotificationId } from "@checkzy/core";
+import { DEFAULT_PAYDAY_RULE, remindersFor, syncReminders, reminderNotificationId, SETTINGS_KEYS } from "@checkzy/core";
 import { Button, Card } from "@checkzy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -15,6 +15,9 @@ import {
   loadSubscriptionsSample,
   loadTransactionsSample,
 } from "./seed";
+
+/** Old enough for the 30-day backup reminder. */
+const STALE_BACKUP_DAYS = 45;
 
 /** Seconds until the dev-only test reminder fires. */
 const TEST_REMINDER_SECONDS = 10;
@@ -154,6 +157,13 @@ export function DevToolsPanel() {
       return `Test reminder for ${first.name} at ${at.toLocaleTimeString("en-ZA")}`;
     });
 
+  const backdateBackup = () =>
+    act("Make last backup 45 days old", async () => {
+      const at = new Date(container.clock.now().getTime() - STALE_BACKUP_DAYS * 24 * 60 * 60 * 1_000);
+      await container.settings.set(SETTINGS_KEYS.lastBackupAt, at.toISOString());
+      return `Last backup set to ${String(STALE_BACKUP_DAYS)} days ago`;
+    });
+
   const timeQueries = () =>
     act("Time queries", async () => {
       const results = await runQueryTimings(container.transactions, container.clock.now());
@@ -214,6 +224,9 @@ export function DevToolsPanel() {
       </Button>
       <Button variant="secondary" disabled={busy !== null} onClick={() => void testReminder()}>
         Test reminder in 10 seconds
+      </Button>
+      <Button variant="secondary" disabled={busy !== null} onClick={() => void backdateBackup()}>
+        Make last backup 45 days old
       </Button>
       <Button variant="secondary" disabled={busy !== null} onClick={() => void timeQueries()}>
         Time queries

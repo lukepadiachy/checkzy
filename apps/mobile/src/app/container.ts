@@ -3,12 +3,18 @@ import { createImportCategoriser, merchantNormaliser } from "@checkzy/categorisa
 import {
   createStatementImporter,
   createSubscriptionHunter,
+  type BackupDataStore,
+  type BackupFileSaver,
   type CategoryRepository,
   type ChargeHistory,
   type Clock,
+  type DataEraser,
+  type Hasher,
   type MerchantNormaliser,
   type MerchantRuleRepository,
+  type PassphraseCipher,
   type PdfTextExtractor,
+  type RandomBytes,
   type RecurringLookup,
   type RecurringSummarySource,
   type ReminderScheduler,
@@ -23,8 +29,10 @@ import {
 import { createStore, openCapacitorSqlite, type SqliteDriver } from "@checkzy/db";
 import { createStatementParsers } from "@checkzy/statement-parsers";
 import { Capacitor } from "@capacitor/core";
+import { createBackupFileSaver } from "./adapters/backup-file-saver";
 import { createReminderScheduler } from "./adapters/local-notification-reminders";
-import { createSharedStatements } from "./adapters/statement-share";
+import { createSharedStatementCache, createSharedStatements } from "./adapters/statement-share";
+import { webCryptoCipher, webCryptoRandomBytes } from "./adapters/web-crypto-cipher";
 import { webCryptoHasher } from "./adapters/web-crypto-hasher";
 import { createWorkerPdfTextExtractor } from "./adapters/worker-pdf-text-extractor";
 import { recordTiming } from "./perf-log";
@@ -61,12 +69,40 @@ export interface Container {
   readonly subscriptions: SubscriptionHunter;
   /** Local notifications on Android; nothing in the browser. */
   readonly reminders: ReminderScheduler;
+  /** SHA-256 (statement fingerprints, backup checksum). */
+  readonly hasher: Hasher;
+  /** Whole-dataset export and one-transaction restore. */
+  readonly backupData: BackupDataStore;
+  /** PBKDF2-SHA256 + AES-256-GCM through WebCrypto. */
+  readonly backupCipher: PassphraseCipher;
+  readonly randomBytes: RandomBytes;
+  /** Android's "Save to" dialog (SAF); a download in the browser. */
+  readonly backupFiles: BackupFileSaver;
+  /** The database file and key only (the store's part of erasing). */
+  readonly database: DataEraser;
+  /** Everything Delete all data removes: database file and key, then cached shared PDFs. */
+  readonly eraser: DataEraser;
+  /** Reloads the web app from scratch, so no cache or connection from before survives (after Delete all data). */
+  readonly restartApp: () => void;
 }
 
 /** The plugin stores it as databases/checkzySQLite.db in the app's private storage. */
 export const DATABASE_NAME = "checkzy";
 
 const systemClock: Clock = { now: () => new Date() };
+
+function reloadApp(): void {
+  window.location.replace(import.meta.env.BASE_URL);
+}
+
+/** Runs erasers in order; the database (data and key) goes first because it matters most. */
+function eraseInOrder(erasers: readonly DataEraser[]): DataEraser {
+  return {
+    async eraseAll() {
+      for (const eraser of erasers) await eraser.eraseAll();
+    },
+  };
+}
 
 /**
  * Android: SQLCipher, key generated on first run and kept under the Android Keystore.
@@ -97,6 +133,11 @@ export function createContainer(overrides: Partial<Container> = {}): Container {
     sharedStatements: overrides.sharedStatements ?? createSharedStatements(),
     merchants: merchantNormaliser,
     reminders: overrides.reminders ?? createReminderScheduler(),
+    hasher: webCryptoHasher,
+    backupCipher: webCryptoCipher,
+    randomBytes: webCryptoRandomBytes,
+    backupFiles: overrides.backupFiles ?? createBackupFileSaver(),
+    restartApp: reloadApp,
     ...store,
     ...overrides,
   };
@@ -118,7 +159,7 @@ export function createContainer(overrides: Partial<Container> = {}): Container {
       parsers: createStatementParsers(),
       // User rules first (after fees), then the built-in rules; rules are read fresh for every import.
       loadCategoriser: async () => createImportCategoriser(await base.merchantRules.list(), base.merchants),
-      hasher: webCryptoHasher,
+      hasher: base.hasher,
       statements: base.statements,
       transactions: base.transactions,
       clock: base.clock,
@@ -130,5 +171,6 @@ export function createContainer(overrides: Partial<Container> = {}): Container {
     recurring: overrides.recurring ?? subscriptions,
     recurringTransactions: overrides.recurringTransactions ?? subscriptions,
     statementImporter,
+    eraser: overrides.eraser ?? eraseInOrder([base.database, createSharedStatementCache()]),
   };
 }

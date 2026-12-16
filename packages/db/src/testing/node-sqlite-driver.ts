@@ -37,5 +37,9 @@ export function createNodeSqliteDriver(path = ":memory:"): SqliteDriver & { read
       }
       return Promise.resolve();
     },
+    destroy() {
+      database.close();
+      return Promise.resolve();
+    },
   };
 }

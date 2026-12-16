@@ -3,6 +3,7 @@ package za.co.checkzy.app;
 import android.content.Intent;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
+import za.co.checkzy.app.backup.BackupFilePlugin;
 import za.co.checkzy.app.share.StatementSharePlugin;
 
 public class MainActivity extends BridgeActivity {
@@ -15,6 +16,7 @@ public class MainActivity extends BridgeActivity {
         if (savedInstanceState != null || fromHistory) setIntent(new Intent(Intent.ACTION_MAIN));
         // In-app plugins are registered before the bridge starts.
         registerPlugin(StatementSharePlugin.class);
+        registerPlugin(BackupFilePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

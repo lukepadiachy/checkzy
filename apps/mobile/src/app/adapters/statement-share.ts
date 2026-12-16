@@ -1,4 +1,4 @@
-import type { SharedStatement, SharedStatementSource } from "@checkzy/core";
+import type { DataEraser, SharedStatement, SharedStatementSource } from "@checkzy/core";
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 
 /** What the native StatementShare plugin (MainActivity) sends for each PDF shared or opened into the app. */
@@ -10,6 +10,8 @@ export interface StatementSharePlugin {
   addListener(event: "statementShared", listener: (shared: NativeSharedStatement) => void): Promise<PluginListenerHandle>;
   /** Deletes the app-private copy once it has been read. */
   release(options: { id: string }): Promise<void>;
+  /** Deletes every app-private copy still waiting (Delete all data). */
+  releaseAll(): Promise<void>;
 }
 
 export interface FileReader {
@@ -58,4 +60,11 @@ export const noSharedStatements: SharedStatementSource = {
 export function createSharedStatements(): SharedStatementSource {
   if (!Capacitor.isNativePlatform()) return noSharedStatements;
   return createNativeSharedStatements(registerPlugin<StatementSharePlugin>("StatementShare"));
+}
+
+/** The app-private copies of shared PDFs, as part of "Delete all data"; the browser keeps none. */
+export function createSharedStatementCache(plugin?: Pick<StatementSharePlugin, "releaseAll">): DataEraser {
+  if (plugin === undefined && !Capacitor.isNativePlatform()) return { eraseAll: () => Promise.resolve() };
+  const native = plugin ?? registerPlugin<StatementSharePlugin>("StatementShare");
+  return { eraseAll: () => native.releaseAll() };
 }

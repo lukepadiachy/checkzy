@@ -12,9 +12,11 @@ export type SqliteConnectionApi = Pick<
   | "retrieveConnection"
   | "createConnection"
   | "saveToStore"
+  | "closeConnection"
+  | "clearEncryptionSecret"
 >;
 
-export type SqliteDbApi = Pick<SQLiteDBConnection, "open" | "isDBOpen" | "execute" | "query" | "run" | "executeSet">;
+export type SqliteDbApi = Pick<SQLiteDBConnection, "open" | "isDBOpen" | "execute" | "query" | "run" | "executeSet" | "delete">;
 
 export interface CapacitorSqliteOptions {
   /** The plugin stores it as databases/<name>SQLite.db in the app's private storage. */
@@ -82,6 +84,12 @@ export async function openCapacitorSqlite(sqlite: SqliteConnectionApi, options: 
         true,
       );
       await persist();
+    },
+    async destroy() {
+      // Delete the file while the plugin still holds the connection (it needs it), then drop the connection, then the key.
+      await db.delete();
+      await sqlite.closeConnection(options.database, READ_WRITE);
+      if (options.encrypted) await sqlite.clearEncryptionSecret();
     },
   };
 }
