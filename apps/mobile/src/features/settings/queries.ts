@@ -2,7 +2,6 @@ import { backUp, backupStatus, deleteAllData, restoreBackup, SETTINGS_KEYS } fro
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { appSettingsKey } from "../../app/app-settings";
 import { useContainer } from "../../app/container-context";
-import { statementKeys } from "../import/queries";
 import { useSyncReminders } from "../subscriptions/queries";
 import { transactionKeys } from "../transactions/queries";
 
@@ -34,13 +33,10 @@ export function useDataCounts() {
   });
 }
 
+// Every query, mounted or not: the statements list, Home, Transactions, Subscriptions and counts all read the deleted rows.
 function useRefreshEverything() {
   const queryClient = useQueryClient();
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: transactionKeys.all, refetchType: "all" }),
-      queryClient.invalidateQueries({ queryKey: statementKeys.all, refetchType: "all" }),
-    ]);
+  return () => queryClient.invalidateQueries({ refetchType: "all" });
 }
 
 /** Deletes one imported statement; Home, Transactions and Subscriptions refresh and reminders are rescheduled. */

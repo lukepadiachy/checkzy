@@ -11,6 +11,7 @@ Android accessibility, so selectors are visible text and accessibility labels.
 | `che-7-home.yaml` | Empty Home, then the dashboard and the over-budget state | Developer tools "Load Home sample" |
 | `che-8-transactions.yaml` | Search, Needs a category, change and apply to all, 5,000-row fling | Developer tools "Load Transactions sample" |
 | `che-9-subscriptions.yaml` | Import, debit-order card, cancel and restore, reminder permission | `capitec-3-month.fake.pdf` in Downloads |
+| `che-10-settings.yaml` | Payday 25th to 1st, back up through the system Save dialog, Delete all data (Cancel, Back up first, Delete everything), relaunch, restore (wrong then right passphrase), 30-day reminder, delete the statement | `capitec-3-month.fake.pdf` in Downloads; developer tools (backdates the last backup) |
 
 Every flow starts with `launchApp: clearState: true` and onboards itself, so the flows run in any order and
 alone. Only synthetic `*.fake.pdf` fixtures go on the emulator: never push a real statement.
@@ -43,6 +44,11 @@ Failures leave a screenshot and the screen hierarchy under `~/.maestro/tests/<ti
   anything that loads, rather than tapping straight after a navigation.
 - Dev-tools buttons sit near the bottom navigation: scroll to them with `centerElement: true` so the tap
   does not land on a tab.
+- Android's file dialogs (DocumentsUI: "Browse files", Restore, and the backup's Save dialog) are native views, so
+  Maestro taps them by text (`SAVE`, a file name). Backups che-10 saves stay in Downloads, because `clearState` does not touch
+  shared storage. Its restore picks the newest backup, which Downloads lists first. To tidy up:
+  `adb -s emulator-5554 shell 'rm -f /sdcard/Download/checkzy-backup-*'`.
+- A sheet's first field takes focus, so the keyboard is up: `hideKeyboard` before `back` to close the sheet.
 - Regexes match the whole text node. A row such as Settings > Payday is one node ("Payday" + value), so
   match it as `"Payday.*25th of the month"`.
 

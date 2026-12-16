@@ -14,6 +14,10 @@ appId: za.co.checkzy.app
 - tapOn: "Continue"
 - tapOn: "Skip for now"
 - tapOn: "Settings"
+# Below the CHE-10 settings cards: centre it so the tap does not land on the bottom navigation.
+- scrollUntilVisible:
+    element: "Load sample rows"
+    centerElement: true
 - tapOn: "Load sample rows"
 - extendedWaitUntil:
     visible: "Loaded 9 sample rows"

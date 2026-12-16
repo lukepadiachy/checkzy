@@ -70,7 +70,7 @@ export function PaydayPicker({ rule, onChange }: Props) {
             chooseDay(day);
           }}
         >
-          On the {ordinal(day)} of each month
+          {`On the ${ordinal(day)} of each month`}
         </PaydayOption>
         <PaydayOption
           checked={rule.kind === "last-working-day"}

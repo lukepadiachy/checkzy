@@ -1,0 +1,162 @@
+# CHE-10 main journey with a SYNTHETIC statement and an obvious test passphrase:
+# import -> change payday -> back up (Android's own Save dialog) -> Delete all data (Cancel, Back up first, Delete
+# everything) -> relaunch into onboarding -> restore (wrong passphrase, then the right one) -> backup reminder ->
+# delete the statement.
+# Preconditions (see README.md): a dev-tools build, and the synthetic fixture in the emulator's Downloads:
+#   adb -s emulator-5554 push packages/statement-parsers/fixtures/capitec-3-month.fake.pdf /sdcard/Download/
+# The Save and Open dialogs are Android's DocumentsUI (native views), so Maestro drives them directly. Backups this flow
+# saves stay in Downloads (clearState does not touch shared storage); the restore picks the newest, which Downloads lists first.
+appId: za.co.checkzy.app
+---
+- launchApp:
+    clearState: true
+- tapOn: "Get started"
+- tapOn: "Sounds good"
+- tapOn: "Continue"
+- tapOn: "Skip for now"
+- tapOn: "Import statement"
+- tapOn: "Browse files"
+- tapOn: "capitec-3-month.fake.pdf"
+- extendedWaitUntil:
+    visible: "Sharp, all imported."
+    timeout: 20000
+- tapOn: "Go to Home"
+- tapOn: "Settings"
+# 17 Settings.
+- extendedWaitUntil:
+    visible: "Capitec · Sep → Nov 2026"
+    timeout: 10000
+- assertVisible: "111 transactions"
+- assertVisible: "Not backed up yet"
+- assertNotVisible: "On-device AI"
+# Payday 25th -> 1st; Home's cycle now starts on the 1st.
+- tapOn: "Payday.*25th of the month.*"
+- extendedWaitUntil:
+    visible: "Save payday"
+    timeout: 5000
+- tapOn: "1"
+- assertVisible: "On the 1st of each month"
+- tapOn: "Save payday"
+- extendedWaitUntil:
+    visible: "Payday.*1st of the month.*"
+    timeout: 5000
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: ".*1 [A-Z][a-z]{2} → \\d{2} [A-Z][a-z]{2}.*"
+    timeout: 10000
+- assertVisible: "R7 748.00/mo in debit orders"
+# Back up now: passphrase twice, then the system Save dialog.
+- tapOn: "Settings"
+- tapOn: "Back up now"
+- tapOn: "Backup passphrase"
+- inputText: "short"
+- tapOn: "Type it again"
+- inputText: "short"
+- hideKeyboard
+- tapOn: "Choose where to save"
+- assertVisible: "Use at least 12 characters."
+- tapOn: "Backup passphrase"
+- eraseText: 10
+- inputText: "correct horse battery staple test"
+- tapOn: "Type it again"
+- eraseText: 10
+- inputText: "correct horse battery staple test"
+- hideKeyboard
+- tapOn: "Choose where to save"
+- extendedWaitUntil:
+    visible: "SAVE"
+    timeout: 20000
+- tapOn: "SAVE"
+- extendedWaitUntil:
+    visible: "Last backup: today"
+    timeout: 15000
+# 19 Delete all data: Cancel keeps everything; Back up first starts the backup flow.
+- tapOn: "Delete all data"
+- assertVisible: "Delete all Checkzy data?"
+- assertVisible: "This removes 111 transactions, 1 imported statement, your categories and settings from this phone. It can't be undone, because we don't have a copy."
+- tapOn: "Cancel"
+- assertVisible: "Capitec · Sep → Nov 2026"
+- tapOn: "Delete all data"
+- tapOn: "Back up first"
+- assertVisible: "Back up your data"
+# The passphrase field has focus, so the keyboard is up: Back closes it first, then the sheet.
+- hideKeyboard
+- back
+- assertNotVisible: "Back up your data"
+- tapOn: "Delete all data"
+- tapOn: "Delete everything"
+- extendedWaitUntil:
+    visible: "Get started"
+    timeout: 15000
+# Reopening the app starts onboarding fresh.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Get started"
+    timeout: 10000
+- tapOn: "Get started"
+- tapOn: "Sounds good"
+- tapOn: "Continue"
+- tapOn: "Skip for now"
+- tapOn: "Settings"
+- assertVisible: "Payday.*25th of the month.*"
+- assertNotVisible: "Capitec · Sep → Nov 2026"
+# Restore: wrong passphrase changes nothing, the right one brings everything back.
+- tapOn: "Restore"
+- extendedWaitUntil:
+    visible: "checkzy-backup-.*"
+    timeout: 10000
+- tapOn: "checkzy-backup-.*"
+- extendedWaitUntil:
+    visible: "Restore a backup"
+    timeout: 10000
+- tapOn: "Backup passphrase"
+- inputText: "wrong horse battery staple"
+- hideKeyboard
+- tapOn: "Restore"
+- extendedWaitUntil:
+    visible: "That passphrase is wrong. Nothing was changed."
+    timeout: 20000
+- tapOn: "Backup passphrase"
+- eraseText: 40
+- inputText: "correct horse battery staple test"
+- hideKeyboard
+- tapOn: "Restore"
+- extendedWaitUntil:
+    visible: "R7 748.00/mo in debit orders"
+    timeout: 20000
+- assertVisible: ".*1 [A-Z][a-z]{2} → \\d{2} [A-Z][a-z]{2}.*"
+- tapOn: "Settings"
+- assertVisible: "Payday.*1st of the month.*"
+- assertVisible: "Capitec · Sep → Nov 2026"
+- assertVisible: "Last backup: today"
+# Backup reminder after 30 days (developer tools backdate the last backup).
+- scrollUntilVisible:
+    element: "Make last backup 45 days old"
+    centerElement: true
+- tapOn: "Make last backup 45 days old"
+- extendedWaitUntil:
+    visible: "Last backup set to 45 days ago"
+    timeout: 5000
+- tapOn: "Home"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Last backup: 45 days ago"
+    timeout: 5000
+- assertVisible: "Time for a fresh backup.*"
+# Delete the statement: its rows leave Home, Transactions and Subscriptions.
+- tapOn: "Delete Capitec · Sep → Nov 2026 statement"
+- assertVisible: "Delete this statement?"
+- tapOn: "Delete statement"
+- extendedWaitUntil:
+    visible: "Statement deleted. 111 transactions removed."
+    timeout: 10000
+- assertNotVisible: "Capitec · Sep → Nov 2026"
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "Nothing to check yet"
+    timeout: 10000
+- tapOn: "Transactions"
+- assertVisible: "No transactions yet"
+- tapOn: "Subscriptions"
+- assertVisible: "No subscriptions or debit orders found"
