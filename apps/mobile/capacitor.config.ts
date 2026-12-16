@@ -23,6 +23,11 @@ const config: CapacitorConfig = {
       // No biometric gate on opening the database (would block every cold start).
       androidBiometric: { biometricAuth: false, biometricTitle: "", biometricSubTitle: "" },
     },
+    LocalNotifications: {
+      // Monochrome status-bar icon (Android draws it in white) and the brand teal accent.
+      smallIcon: "ic_stat_checkzy",
+      iconColor: "#0F766E",
+    },
     SplashScreen: {
       // The app hides the splash as soon as the first screen renders (AppShell);
       // this is only the safety net if that never happens.
