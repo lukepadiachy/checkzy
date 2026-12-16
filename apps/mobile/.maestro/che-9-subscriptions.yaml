@@ -1,5 +1,6 @@
 # CHE-9 main journey with a SYNTHETIC statement: onboarding -> import the 3-month fake -> 07's debit-order card ->
 # See them -> 14 Subscriptions -> 15 detail -> Mark as cancelled (total drops) -> Restore -> reminder on (permission).
+# Precondition: the synthetic fixture is in the emulator's Downloads (clearState does not remove it):
 #   adb -s emulator-5554 push packages/statement-parsers/fixtures/capitec-3-month.fake.pdf /sdcard/Download/
 #   maestro --device emulator-5554 test apps/mobile/.maestro/che-9-subscriptions.yaml
 appId: za.co.checkzy.app

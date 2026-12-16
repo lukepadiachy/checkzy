@@ -35,10 +35,11 @@ export function ImportRoute() {
   };
 
   // New rows change every list and can move next charges: refresh them and reschedule reminders once an import has saved.
+  // refetchType "all" also refreshes screens that are not mounted (Home), so they never show their pre-import data on return.
   const saved = state.status === "done" ? state.summary.statement.id : null;
   useEffect(() => {
     if (saved === null) return;
-    void queryClient.invalidateQueries();
+    void queryClient.invalidateQueries({ refetchType: "all" });
     syncReminders();
   }, [saved, queryClient, syncReminders]);
 

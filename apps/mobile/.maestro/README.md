@@ -1,0 +1,72 @@
+# Maestro flows
+
+One flow per ticket's main journey, run against the Android emulator. Maestro reads the WebView through
+Android accessibility, so selectors are visible text and accessibility labels.
+
+| Flow | Journey | Data it uses |
+|---|---|---|
+| `che-4-category-survives-restart.yaml` | Change a category, restart, it is still there | Developer tools "Load sample rows" |
+| `che-5-onboarding.yaml` | Welcome, privacy, payday, skip import, relaunch, Settings shows the payday | None |
+| `che-6-import-statement.yaml` | Import the 3-month fake, Home shows it, the same file again is refused | `capitec-3-month.fake.pdf` in Downloads |
+| `che-7-home.yaml` | Empty Home, then the dashboard and the over-budget state | Developer tools "Load Home sample" |
+| `che-8-transactions.yaml` | Search, Needs a category, change and apply to all, 5,000-row fling | Developer tools "Load Transactions sample" |
+| `che-9-subscriptions.yaml` | Import, debit-order card, cancel and restore, reminder permission | `capitec-3-month.fake.pdf` in Downloads |
+
+Every flow starts with `launchApp: clearState: true` and onboards itself, so the flows run in any order and
+alone. Only synthetic `*.fake.pdf` fixtures go on the emulator: never push a real statement.
+
+## Run them
+
+Needs Maestro 2.x, JDK 21 and an emulator (the examples use `emulator-5554`; always name the device when
+more than one is attached).
+
+```sh
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home   # or $(/usr/libexec/java_home -v 21)
+
+# 1. A debug build with the developer tools (che-4, che-7 and che-8 load fake data from Settings).
+VITE_CHECKZY_DEV_TOOLS=true pnpm android:build
+adb -s emulator-5554 install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+
+# 2. The synthetic statement for che-6 and che-9 (once per emulator; clearState does not remove it).
+adb -s emulator-5554 push packages/statement-parsers/fixtures/capitec-3-month.fake.pdf /sdcard/Download/
+
+# 3. Every flow, or one of them.
+maestro --device emulator-5554 test apps/mobile/.maestro/
+maestro --device emulator-5554 test apps/mobile/.maestro/che-6-import-statement.yaml
+```
+
+Failures leave a screenshot and the screen hierarchy under `~/.maestro/tests/<timestamp>/`.
+
+## Writing flows
+
+- Assert on what the screen settles on (the Home dashboard, a list row), and use `extendedWaitUntil` for
+  anything that loads, rather than tapping straight after a navigation.
+- Dev-tools buttons sit near the bottom navigation: scroll to them with `centerElement: true` so the tap
+  does not land on a tab.
+- Regexes match the whole text node. A row such as Settings > Payday is one node ("Payday" + value), so
+  match it as `"Payday.*25th of the month"`.
+
+## Last results (CHE-16)
+
+Maestro 2.14.0, `emulator-5554` (Android emulator, not a real phone), dev-tools debug build of
+`feat/che-16-maestro-flows-pass`, 16 Dec 2026. Two full runs back to back:
+
+```text
+== run 1: maestro --device emulator-5554 test apps/mobile/.maestro/
+[Passed] che-7-home (28s)
+[Passed] che-5-onboarding (13s)
+[Passed] che-9-subscriptions (36s)
+[Passed] che-4-category-survives-restart (29s)
+[Passed] che-6-import-statement (22s)
+[Passed] che-8-transactions (1m 32s)
+6/6 Flows Passed in 3m 39s
+
+== run 2: maestro --device emulator-5554 test apps/mobile/.maestro/
+[Passed] che-7-home (34s)
+[Passed] che-5-onboarding (14s)
+[Passed] che-9-subscriptions (35s)
+[Passed] che-4-category-survives-restart (32s)
+[Passed] che-6-import-statement (23s)
+[Passed] che-8-transactions (1m 31s)
+6/6 Flows Passed in 3m 50s
+```

@@ -1,5 +1,6 @@
 # CHE-6 main journey with a SYNTHETIC statement: Home -> Import statement -> Browse files -> the 3-month fake ->
-# "Sharp, all imported." -> Go to Home. Then the same file again -> "You've already imported this one".
+# "Sharp, all imported." -> Go to Home (now the dashboard). Then the same file again -> "You've already imported this one".
+# Precondition: the synthetic fixture is in the emulator's Downloads (clearState does not remove it):
 #   adb -s emulator-5554 push packages/statement-parsers/fixtures/capitec-3-month.fake.pdf /sdcard/Download/
 #   maestro --device emulator-5554 test apps/mobile/.maestro/che-6-import-statement.yaml
 appId: za.co.checkzy.app
@@ -19,6 +20,11 @@ appId: za.co.checkzy.app
 - assertVisible: ".*transactions · 1 Sep → 30 Nov 2026 · Capitec"
 - assertVisible: "Capitec fees"
 - tapOn: "Go to Home"
+# Home shows the imported cycle (not the empty state); its header button is "Import statement".
+- extendedWaitUntil:
+    visible: "Safe to spend"
+    timeout: 10000
+- assertNotVisible: "Nothing to check yet"
 - tapOn: "Import statement"
 - tapOn: "Browse files"
 - tapOn: "capitec-3-month.fake.pdf"

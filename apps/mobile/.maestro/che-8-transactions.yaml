@@ -17,6 +17,7 @@ appId: za.co.checkzy.app
 - tapOn: "Settings"
 - scrollUntilVisible:
     element: "Load Transactions sample"
+    centerElement: true
 - tapOn: "Load Transactions sample"
 - extendedWaitUntil:
     visible: "Loaded 17 Transactions sample rows"
@@ -48,7 +49,9 @@ appId: za.co.checkzy.app
 - tapOn: "Change category"
 - tapOn: "Takeaways"
 - tapOn: "Save category"
-- assertVisible: "Categorised by you"
+- assertVisible:
+    text: "you"
+    rightOf: "Categorised by.*"
 - tapOn: "Done"
 - assertVisible: "Needs a category \\(2\\)"
 - tapOn: "All"
@@ -58,19 +61,24 @@ appId: za.co.checkzy.app
     text: "Kwikspar.*−R342.60.*"
 - assertVisible: "On your statement"
 - assertVisible: "POS PURCHASE KWIKSPAR SAMPLE 0000\\*0000"
-- assertVisible: "Categorised by rule"
+- assertVisible:
+    text: "rule"
+    rightOf: "Categorised by.*"
 - assertVisible: "7 transactions, now and in future imports"
 - tapOn: "Change category"
 - assertVisible: "Choose a category"
 - tapOn: "Takeaways"
 - tapOn: "Save category"
-- assertVisible: "Categorised by you"
+- assertVisible:
+    text: "you"
+    rightOf: "Categorised by.*"
 - tapOn: "Apply to all Kwikspar transactions"
 - tapOn: "Done"
 - tapOn: "Search merchants or amounts"
 - inputText: "kwik"
-- assertNotVisible: ".*Groceries.*"
-- assertVisible: ".*Takeaways.*"
+# Row labels are "<merchant> <category> <amount>" (the Groceries and Takeaways filter chips are always on screen).
+- assertNotVisible: "Kwikspar Groceries.*"
+- assertVisible: "Kwikspar Takeaways.*"
 - eraseText: 10
 - hideKeyboard
 
@@ -78,6 +86,7 @@ appId: za.co.checkzy.app
 - tapOn: "Settings"
 - scrollUntilVisible:
     element: "Load 5,000 rows"
+    centerElement: true
 - tapOn: "Load 5,000 rows"
 - extendedWaitUntil:
     visible: "Loaded 5000 rows"

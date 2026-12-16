@@ -30,4 +30,5 @@ appId: za.co.checkzy.app
 - assertVisible: "Nothing to check yet"
 - assertNotVisible: "Get started"
 - tapOn: "Settings"
-- assertVisible: "25th of the month"
+# The row reads "Payday" then its value; Android exposes the row as one text node.
+- assertVisible: "Payday.*25th of the month"

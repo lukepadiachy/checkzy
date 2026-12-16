@@ -51,6 +51,7 @@ Android builds need **JDK 21**: `export JAVA_HOME="$(/usr/libexec/java_home -v 2
 | Web build + `cap sync android` | `pnpm android:sync` |
 | Debug APK | `pnpm android:build` (output: `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk`) |
 | Run on phone/emulator | `pnpm android:run`, or live reload: `pnpm --filter mobile exec cap run android -l --external` |
+| Maestro E2E (all flows) | `maestro --device emulator-5554 test apps/mobile/.maestro/` after `VITE_CHECKZY_DEV_TOOLS=true pnpm android:build`, installing the APK and pushing the fake fixture: see [`apps/mobile/.maestro/README.md`](./apps/mobile/.maestro/README.md) |
 
 ## Architecture rules (enforced by dependency-cruiser)
 
