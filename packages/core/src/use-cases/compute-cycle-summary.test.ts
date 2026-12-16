@@ -20,8 +20,27 @@ function fakeRepository(rows: readonly Transaction[]): ComputeCycleSummaryDeps["
 const plainNames: MerchantNormaliser = { merchantName: (description) => description };
 const nothingRecurring: RecurringSummarySource = { summarise: () => Promise.resolve(null) };
 
-function deps(rows: readonly Transaction[], recurring = nothingRecurring): ComputeCycleSummaryDeps {
-  return { transactions: fakeRepository(rows), merchants: plainNames, recurring };
+/** Statements newest first, as the repository returns them; only periodEnd matters here. */
+function statementsEnding(...ends: string[]): ComputeCycleSummaryDeps["statements"] {
+  return {
+    list: () =>
+      Promise.resolve(
+        ends.map((periodEnd, index) => ({
+          id: `statement-${String(index)}`,
+          bankId: "capitec",
+          periodStart: "2026-09-01",
+          periodEnd,
+          importedAt: "2026-12-01T08:00:00.000Z",
+          accountRef: null,
+          fileSha256: null,
+          transactionCount: 1,
+        })),
+      ),
+  };
+}
+
+function deps(rows: readonly Transaction[], recurring = nothingRecurring, statements = statementsEnding()): ComputeCycleSummaryDeps {
+  return { transactions: fakeRepository(rows), merchants: plainNames, recurring, statements };
 }
 
 const ticketExample = [
@@ -35,8 +54,8 @@ const ticketExample = [
   tx("2026-11-10", -500_000, "groceries", "Sample Grocer"),
 ];
 
-async function ready(rows: readonly Transaction[], today: string, recurring = nothingRecurring) {
-  const result = await computeCycleSummary(deps(rows, recurring), onThe25th, today);
+async function ready(rows: readonly Transaction[], today: string, recurring = nothingRecurring, statements = statementsEnding()) {
+  const result = await computeCycleSummary(deps(rows, recurring, statements), onThe25th, today);
   if (result.kind !== "ready") throw new Error("expected a summary");
   return result.summary;
 }
@@ -98,5 +117,31 @@ describe("computeCycleSummary", () => {
   it("names merchants through the port", async () => {
     const summary = await ready(ticketExample, "2026-12-16");
     expect(summary.merchants.map((m) => m.name)).toEqual(["Sample Landlord", "Sample Grocer"]);
+  });
+
+  describe("the old-statement hint (CHE-14)", () => {
+    it("the ticket example: payday 25th, today 16 Dec, newest statement ends 30 Nov", async () => {
+      const summary = await ready(ticketExample, "2026-12-16", nothingRecurring, statementsEnding("2026-11-30", "2026-10-31"));
+      expect(summary.staleStatementEnd).toBe("2026-11-30");
+    });
+
+    it("no hint when the newest statement ends today or yesterday", async () => {
+      expect((await ready(ticketExample, "2026-12-16", nothingRecurring, statementsEnding("2026-12-16"))).staleStatementEnd).toBeNull();
+      expect((await ready(ticketExample, "2026-12-16", nothingRecurring, statementsEnding("2026-12-15"))).staleStatementEnd).toBeNull();
+    });
+
+    it("uses the newest statement, not the first listed", async () => {
+      const summary = await ready(ticketExample, "2026-12-16", nothingRecurring, statementsEnding("2026-10-31", "2026-12-16"));
+      expect(summary.staleStatementEnd).toBeNull();
+    });
+
+    it("no hint for rows without any statement (developer-tools samples)", async () => {
+      expect((await ready(ticketExample, "2026-12-16")).staleStatementEnd).toBeNull();
+    });
+
+    it("an empty Home has no hint to show", async () => {
+      const result = await computeCycleSummary(deps([], nothingRecurring, statementsEnding("2026-11-30")), onThe25th, "2026-12-16");
+      expect(result).toEqual({ kind: "empty" });
+    });
   });
 });

@@ -4,6 +4,7 @@ export { DEFAULT_CATEGORY_IDS } from "./domain/category";
 export type { Category, DefaultCategoryId } from "./domain/category";
 export type { CancelSignal } from "./domain/cancel-signal";
 export type { Statement } from "./domain/statement";
+export { newestStatementEnd, STALE_STATEMENT_AFTER_DAYS, staleStatementEnd } from "./domain/statement-freshness";
 export { isStatementImportError, StatementImportError } from "./domain/statement-import";
 export type {
   ImportErrorCode,
