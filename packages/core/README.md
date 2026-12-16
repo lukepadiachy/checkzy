@@ -10,3 +10,6 @@ Money is always integer cents (`Money`).
 - `domain/payday.ts`: `PaydayRule` (a set day 1-31, clamped to short months, or the last working day)
   and `cycleFor(rule, today)`.
 - `use-cases/app-settings.ts`: payday and onboarding state over the `SettingsRepository` port.
+- `use-cases/import-statement.ts`: `createStatementImporter` (ImportStatement): read, parse, check the statement's own totals,
+  skip duplicates (file SHA-256, account + period, stable transaction ids), categorise, then save statement and rows atomically.
+  Cancel or any failure saves nothing. Errors are `StatementImportError` with stable codes.

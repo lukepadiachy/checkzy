@@ -25,4 +25,5 @@ Never edit a migration that has shipped: add a new one.
 ## Rules
 
 - Selects must not return two columns with the same name: the plugin returns rows as objects.
-- Writes that must be atomic go through `db.batch([...])` (one plugin `executeSet` transaction).
+- Writes that must be atomic go through `db.batch([...])` (one plugin `executeSet` transaction): `statements.saveImport` saves a statement and its rows together.
+- Saving a row that exists keeps its `category_id` and `statement_id` (`coalesce`): a re-import never undoes the user's category.

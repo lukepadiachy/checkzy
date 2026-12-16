@@ -15,6 +15,13 @@
       "when": 1797339605793,
       "tag": "0001_seed_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797411375264,
+      "tag": "0002_statement_import_fields",
+      "breakpoints": true
     }
   ]
 }

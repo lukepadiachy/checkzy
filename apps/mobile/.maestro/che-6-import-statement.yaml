@@ -1,0 +1,25 @@
+# CHE-6 main journey with a SYNTHETIC statement: Home -> Import statement -> Browse files -> the 3-month fake ->
+# "Sharp, all imported." -> Go to Home. Then the same file again -> "You've already imported this one".
+#   adb -s emulator-5554 push packages/statement-parsers/fixtures/capitec-3-month.fake.pdf /sdcard/Download/
+#   maestro --device emulator-5554 test apps/mobile/.maestro/che-6-import-statement.yaml
+appId: za.co.checkzy.app
+---
+- launchApp:
+    clearState: true
+- tapOn: "Get started"
+- tapOn: "Sounds good"
+- tapOn: "Continue"
+- tapOn: "Skip for now"
+- tapOn: "Import statement"
+- tapOn: "Browse files"
+- tapOn: "capitec-3-month.fake.pdf"
+- extendedWaitUntil:
+    visible: "Sharp, all imported."
+    timeout: 15000
+- assertVisible: ".*transactions · 1 Sep → 30 Nov 2026 · Capitec"
+- assertVisible: "Capitec fees"
+- tapOn: "Go to Home"
+- tapOn: "Import another statement"
+- tapOn: "Browse files"
+- tapOn: "capitec-3-month.fake.pdf"
+- assertVisible: "You've already imported this one"

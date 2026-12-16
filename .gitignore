@@ -24,9 +24,10 @@ google-services.json
 *.apk
 *.aab
 
-# Real bank statements: only redacted parser fixtures may be committed
+# Real bank statements are never committed. The only PDFs allowed are the SYNTHETIC parser
+# fixtures (invented data, written by packages/statement-parsers/scripts/generate-fixtures.ts).
 *.pdf
-!packages/statement-parsers/fixtures/**/*.redacted.pdf
+!packages/statement-parsers/fixtures/**/*.fake.pdf
 
 # On-device model files are downloaded at runtime, never committed
 *.litertlm

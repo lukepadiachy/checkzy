@@ -12,3 +12,10 @@ export function formatDayMonth(isoDate: string): string {
 export function formatCycleRange(start: string, end: string): string {
   return `${formatDayMonth(start)} → ${formatDayMonth(end)}`;
 }
+
+/** A statement period: "11 Sep → 11 Dec 2026", with both years when they differ. */
+export function formatDateRange(start: string, end: string): string {
+  const [startYear, endYear] = [start.slice(0, 4), end.slice(0, 4)];
+  const from = startYear === endYear ? formatDayMonth(start) : `${formatDayMonth(start)} ${startYear}`;
+  return `${from} → ${formatDayMonth(end)} ${endYear}`;
+}

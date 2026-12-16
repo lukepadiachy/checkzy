@@ -1,9 +1,11 @@
 import { Button } from "@checkzy/ui";
 import { Outlet, useLocation, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { IMPORT_PATH } from "../features/import/statement-picker";
 import { isOnboardingPath } from "../features/onboarding/steps";
 import { AppShell } from "./AppShell";
 import { hideLaunchSplash } from "./launch-splash";
+import { ShareIntake } from "./ShareIntake";
 
 /**
  * Renders only after the start-up gate (router.tsx) has read the settings and picked the first
@@ -19,7 +21,14 @@ export function RootLayout() {
       console.error("Could not hide the launch splash", error);
     });
   }, []);
-  return isOnboardingPath(pathname) ? <Outlet /> : <AppShell />;
+  // Onboarding and the import flow are full screen; every other screen sits in the tab shell.
+  const fullScreen = isOnboardingPath(pathname) || pathname === IMPORT_PATH;
+  return (
+    <>
+      <ShareIntake />
+      {fullScreen ? <Outlet /> : <AppShell />}
+    </>
+  );
 }
 
 /** The settings could not be read at start-up (e.g. the database failed to open). */

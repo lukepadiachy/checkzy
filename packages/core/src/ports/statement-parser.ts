@@ -1,19 +1,12 @@
-import type { RawTransaction } from "../domain/transaction";
+import type { ParsedStatement, StatementPage } from "../domain/statement-import";
 
-/** A run of text on a statement page with its position, as pdfjs reports it. */
-export interface PositionedText {
-  readonly text: string;
-  readonly x: number;
-  readonly y: number;
-}
+export type { PositionedText, StatementPage } from "../domain/statement-import";
 
-export interface StatementPage {
-  readonly items: readonly PositionedText[];
-}
-
-/** One implementation per bank (Strategy). A new bank is a new class, not an edit. */
+/** One implementation per bank (Strategy). A new bank is a new class plus registration, not an edit. */
 export interface StatementParser {
   readonly bankId: string;
+  /** Cheap layout check: true only when this bank's markers are on the pages. */
   canParse(pages: readonly StatementPage[]): boolean;
-  parse(pages: readonly StatementPage[]): readonly RawTransaction[];
+  /** Reads the statement; throws StatementImportError("unreadable") on an unexpected layout (never with statement text). */
+  parse(pages: readonly StatementPage[]): ParsedStatement;
 }

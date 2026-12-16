@@ -1,5 +1,7 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { createImportSession } from "../features/import/import-session";
+import { ImportSessionContext } from "../features/import/import-session-context";
 import { createBackStack, type BackStack } from "./back-stack";
 import { BackStackContext } from "./back-stack-context";
 import type { Container } from "./container";
@@ -16,10 +18,14 @@ type Props = {
 
 export function Providers({ container, backStack, queryClient, children }: Props) {
   const [ownBackStack] = useState(createBackStack);
+  // One import at a time, app-wide: a share can start one from any screen.
+  const [importSession] = useState(() => createImportSession(container.statementImporter));
   return (
     <ContainerContext value={container}>
       <BackStackContext value={backStack ?? ownBackStack}>
-        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        <ImportSessionContext value={importSession}>
+          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        </ImportSessionContext>
       </BackStackContext>
     </ContainerContext>
   );

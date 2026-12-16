@@ -56,4 +56,10 @@ describe("ProgressSteps", () => {
     expect(items[1]).toHaveTextContent("Categorising, in progress");
     expect(items[2]).toHaveTextContent("Finding subscriptions, up next");
   });
+
+  it("shows a step's detail line under its label", () => {
+    render(<ProgressSteps steps={[{ id: "read", label: "Reading statement", status: "done", detail: "3 pages" }]} />);
+
+    expect(screen.getByRole("listitem")).toHaveTextContent("Reading statement, done3 pages");
+  });
 });

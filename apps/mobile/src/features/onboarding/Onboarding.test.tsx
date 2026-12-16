@@ -3,7 +3,8 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { handleBackPress, type BackButtonDeps } from "../../app/back-button";
-import { createTestContainer, renderApp } from "../../app/test-utils";
+import { FIXTURES } from "@checkzy/statement-parsers/testing";
+import { createTestContainer, fixtureFile, renderApp } from "../../app/test-utils";
 import { previousOnboardingStep } from "./steps";
 
 /** 3 Dec 2026, mid-morning on the phone: the ticket's example date. */
@@ -265,23 +266,22 @@ describe("I can import straight away", () => {
     expect(input).toHaveAttribute("accept", "application/pdf");
   });
 
-  it("a picked PDF finishes onboarding and goes to the importer (stubbed until CHE-6)", async () => {
+  it("a picked statement finishes onboarding and imports it", async () => {
     const user = userEvent.setup();
-    const importStatement = vi.fn(() => Promise.resolve());
-    const { container } = await renderApp("/", await firstLaunch({ statementImporter: { importStatement } }));
+    const { container, router } = await renderApp("/", await firstLaunch());
     await walkToFirstImport(user);
 
-    await user.upload(pdfInput(), new File(["%PDF-1.7"], "statement.pdf", { type: "application/pdf" }));
+    await user.upload(pdfInput(), fixtureFile(FIXTURES.threeMonth));
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Nothing to check yet" })).toBeInTheDocument();
-    expect(importStatement).toHaveBeenCalledWith(expect.objectContaining({ name: "statement.pdf", sizeBytes: 8 }));
-    expect(screen.getByRole("status")).toHaveTextContent("Got your statement");
+    expect(await screen.findByRole("heading", { level: 1, name: "Sharp, all imported." }, { timeout: 5000 })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/import");
     expect(await container.settings.get("onboardingComplete")).toBe("true");
+    expect(await container.transactions.count()).toBeGreaterThan(0);
   });
 
   it("cancelling the picker stays on the screen", async () => {
     const user = userEvent.setup();
-    const importStatement = vi.fn(() => Promise.resolve());
+    const importStatement = vi.fn();
     const { container } = await renderApp("/", await firstLaunch({ statementImporter: { importStatement } }));
     await walkToFirstImport(user);
 
@@ -292,19 +292,15 @@ describe("I can import straight away", () => {
     expect(await container.settings.get("onboardingComplete")).toBeNull();
   });
 
-  it("Import statement on the empty Home opens the same picker", async () => {
+  it("Import statement on the empty Home opens 05 Import statement", async () => {
     const user = userEvent.setup();
-    const importStatement = vi.fn(() => Promise.resolve());
-    await renderApp("/", await createTestContainer({ seed: false, statementImporter: { importStatement } }));
+    const { router } = await renderApp("/", await createTestContainer({ seed: false }));
     await screen.findByRole("heading", { level: 1, name: "Nothing to check yet" });
-    const input = pdfInput();
-    const click = vi.spyOn(input, "click");
 
     await user.click(screen.getByRole("button", { name: "Import statement" }));
-    expect(click).toHaveBeenCalledOnce();
 
-    await user.upload(input, new File(["%PDF"], "march.pdf", { type: "application/pdf" }));
-    expect(importStatement).toHaveBeenCalledWith(expect.objectContaining({ name: "march.pdf" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Got your statement");
+    expect(await screen.findByRole("heading", { level: 1, name: "Import statement" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/import");
+    expect(screen.queryByText(/Got your statement/)).not.toBeInTheDocument();
   });
 });

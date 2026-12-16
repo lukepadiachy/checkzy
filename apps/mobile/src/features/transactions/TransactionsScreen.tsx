@@ -8,6 +8,9 @@ import { formatDay } from "./format-day";
 import { useTransactionPages } from "./queries";
 import { TransactionRowTile } from "./TransactionRowTile";
 
+/** Only the rows that still need a category (07 Import result links here). */
+export const NEEDS_CATEGORY_PATH = "/transactions/needs-category";
+
 type DayGroup = { date: string; label: string; headingId: string; totalCents: number; items: Transaction[] };
 
 function groupByDay(transactions: readonly Transaction[], today: Date): DayGroup[] {
@@ -32,14 +35,29 @@ function groupByDay(transactions: readonly Transaction[], today: Date): DayGroup
  * 11 Transactions layout, reading from the on-device database newest first, a page at a time.
  * Search, filters and a virtualised list arrive in CHE-8.
  */
-export function TransactionsScreen() {
+export function NeedsCategoryScreen() {
+  return <TransactionsScreen uncategorisedOnly />;
+}
+
+export function TransactionsScreen({ uncategorisedOnly = false }: { uncategorisedOnly?: boolean }) {
   const { clock } = useContainer();
-  const query = useTransactionPages();
+  const query = useTransactionPages(uncategorisedOnly);
   useTimeToReady("Transactions screen: mount to rows", query.isSuccess);
 
   return (
     <div className="flex flex-col">
-      <ScreenHeader title="Transactions" />
+      <ScreenHeader
+        title={uncategorisedOnly ? "Needs a category" : "Transactions"}
+        {...(uncategorisedOnly
+          ? {
+              subtitle: (
+                <Link to="/transactions" className="inline-flex min-h-12 items-center font-semibold text-primary">
+                  Show all transactions
+                </Link>
+              ),
+            }
+          : {})}
+      />
       <div className="flex flex-col gap-4 px-4">
         {query.isPending ? (
           <p role="status" className="px-1 text-body text-muted">
@@ -55,6 +73,7 @@ export function TransactionsScreen() {
           </Card>
         ) : (
           <TransactionGroups
+            uncategorisedOnly={uncategorisedOnly}
             groups={groupByDay(
               query.data.pages.flatMap((page) => page.items),
               clock.now(),
@@ -75,7 +94,16 @@ export function TransactionsScreen() {
   );
 }
 
-function TransactionGroups({ groups }: { groups: readonly DayGroup[] }) {
+function TransactionGroups({ groups, uncategorisedOnly }: { groups: readonly DayGroup[]; uncategorisedOnly: boolean }) {
+  if (groups.length === 0 && uncategorisedOnly) {
+    return (
+      <Card className="flex flex-col items-start gap-2 p-4">
+        <ListIcon aria-hidden="true" className="size-6 text-primary" />
+        <p className="text-heading font-bold">Everything has a category</p>
+        <p className="text-body text-muted">Nothing needs sorting right now.</p>
+      </Card>
+    );
+  }
   if (groups.length === 0) {
     return (
       <Card className="flex flex-col items-start gap-2 p-4">

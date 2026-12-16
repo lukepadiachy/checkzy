@@ -7,15 +7,15 @@ export const PAGE_SIZE = 50;
 
 export const transactionKeys = {
   all: ["transactions"] as const,
-  newestFirst: () => [...transactionKeys.all, "newest-first"] as const,
+  newestFirst: (uncategorisedOnly = false) => [...transactionKeys.all, "newest-first", { uncategorisedOnly }] as const,
   detail: (id: string) => [...transactionKeys.all, "detail", id] as const,
 };
 
-export function useTransactionPages() {
+export function useTransactionPages(uncategorisedOnly = false) {
   const { transactions } = useContainer();
   return useInfiniteQuery({
-    queryKey: transactionKeys.newestFirst(),
-    queryFn: ({ pageParam }) => transactions.listNewestFirst({ limit: PAGE_SIZE, after: pageParam }),
+    queryKey: transactionKeys.newestFirst(uncategorisedOnly),
+    queryFn: ({ pageParam }) => transactions.listNewestFirst({ limit: PAGE_SIZE, after: pageParam, uncategorisedOnly }),
     initialPageParam: null as TransactionCursor | null,
     getNextPageParam: (page) => page.nextCursor,
   });
