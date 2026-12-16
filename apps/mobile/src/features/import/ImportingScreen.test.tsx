@@ -12,10 +12,18 @@ const CHECKING: ProgressView = {
   bankName: "Capitec",
   found: 120,
   categorised: 120,
+  recurringFound: 9,
   saving: false,
 };
 
 describe("06 Importing", () => {
+  it("Checking for subscriptions says how many it found", () => {
+    const { rerender } = render(<ImportingScreen file={FILE} progress={{ ...CHECKING, recurringFound: null }} onCancel={vi.fn()} />);
+    expect(screen.getByText("Looking for debit orders")).toBeInTheDocument();
+    rerender(<ImportingScreen file={FILE} progress={CHECKING} onCancel={vi.fn()} />);
+    expect(screen.getByText("9 found")).toBeInTheDocument();
+  });
+
   it("Cancel works until saving starts", async () => {
     const user = userEvent.setup();
     const onCancel = vi.fn();
@@ -36,7 +44,7 @@ describe("06 Importing", () => {
 
     expect(cancel).toBeDisabled();
     expect(onCancel).not.toHaveBeenCalled();
-    expect(screen.getByText("Saving your transactions")).toBeInTheDocument();
+    expect(screen.getByText("9 found · saving your transactions")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Import progress" })).toHaveAttribute("aria-valuenow", "99");
   });
 });

@@ -29,6 +29,13 @@
       "when": 1797429645151,
       "tag": "0003_category_source_merchant_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797432747790,
+      "tag": "0004_subscription_states",
+      "breakpoints": true
     }
   ]
 }

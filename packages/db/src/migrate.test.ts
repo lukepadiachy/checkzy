@@ -12,6 +12,7 @@ describe("bundled migrations", () => {
       "0001_seed_categories",
       "0002_statement_import_fields",
       "0003_category_source_merchant_rules",
+      "0004_subscription_states",
     ]);
   });
 
@@ -34,9 +35,10 @@ describe("migrate", () => {
       "0001_seed_categories",
       "0002_statement_import_fields",
       "0003_category_source_merchant_rules",
+      "0004_subscription_states",
     ]);
     const tables = await driver.query({ sql: "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name", params: [] });
-    expect(names(tables)).toEqual([MIGRATIONS_TABLE, "categories", "merchant_rules", "settings", "statements", "transactions"]);
+    expect(names(tables)).toEqual([MIGRATIONS_TABLE, "categories", "merchant_rules", "settings", "statements", "subscription_states", "transactions"]);
     const indexes = await driver.query({
       sql: "SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%' ORDER BY name",
       params: [],
@@ -107,7 +109,7 @@ describe("0003: category source and merchant rules", () => {
   it("backfills: a row that already had a category got it from the rules; a row without one has no source", async () => {
     const driver = await databaseBefore0003();
 
-    expect(await migrate(driver)).toEqual(["0003_category_source_merchant_rules"]);
+    expect(await migrate(driver)).toEqual(["0003_category_source_merchant_rules", "0004_subscription_states"]);
 
     const rows = await driver.query({
       sql: "SELECT id, category_id, category_source, merchant_key FROM transactions ORDER BY id",

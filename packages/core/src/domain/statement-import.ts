@@ -1,3 +1,4 @@
+import type { RecurringSummary } from "../ports/recurring-summary-source";
 import type { Money } from "./money";
 import type { Statement } from "./statement";
 import type { IsoDate } from "./transaction";
@@ -71,6 +72,8 @@ export interface ImportSummary {
   readonly fees: Money;
   /** Transactions the rules gave a category; the rest show as "Needs a category". */
   readonly categorisedCount: number;
+  /** Debit orders and subscriptions after this import (07's card); null when none are active. */
+  readonly recurring: RecurringSummary | null;
 }
 
 /** The four steps on 06 Importing. */
@@ -80,7 +83,8 @@ export type ImportProgress =
   | { readonly step: "reading"; readonly pagesRead: number; readonly pageCount: number | null }
   | { readonly step: "finding"; readonly pageCount: number; readonly bankName: string }
   | { readonly step: "categorising"; readonly done: number; readonly total: number; readonly found: number }
-  | { readonly step: "subscriptions"; readonly found: number }
+  /** `found` is null while detection runs, then the number of active recurring charges. */
+  | { readonly step: "subscriptions"; readonly found: number | null }
   /** Last event: the save has started and the import can no longer be cancelled. */
   | { readonly step: "saving" };
 

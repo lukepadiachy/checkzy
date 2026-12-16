@@ -20,6 +20,7 @@ const SUMMARY = {
     fileSha256: null,
     transactionCount: 2,
   },
+  recurring: null,
 } satisfies ImportSummary;
 
 function file(bytes = [0x25, 0x50]) {
@@ -195,7 +196,7 @@ describe("import session", () => {
 });
 
 describe("progress", () => {
-  const start: ProgressView = { step: "reading", percent: 0, pageCount: null, bankName: null, found: null, categorised: 0, saving: false };
+  const start: ProgressView = { step: "reading", percent: 0, pageCount: null, bankName: null, found: null, categorised: 0, recurringFound: null, saving: false };
 
   it("moves through the four steps and only forwards", () => {
     let view = nextProgress(start, { step: "reading", pagesRead: 2, pageCount: 4 });
@@ -204,8 +205,10 @@ describe("progress", () => {
     expect(view).toMatchObject({ step: "finding", percent: 45, bankName: "Capitec" });
     view = nextProgress(view, { step: "categorising", done: 50, total: 100, found: 100 });
     expect(view).toMatchObject({ step: "categorising", percent: 73, found: 100, categorised: 50 });
-    view = nextProgress(view, { step: "subscriptions", found: 0 });
-    expect(view).toMatchObject({ step: "subscriptions", percent: 97, saving: false });
+    view = nextProgress(view, { step: "subscriptions", found: null });
+    expect(view).toMatchObject({ step: "subscriptions", percent: 96, recurringFound: null, saving: false });
+    view = nextProgress(view, { step: "subscriptions", found: 9 });
+    expect(view).toMatchObject({ step: "subscriptions", percent: 98, recurringFound: 9, saving: false });
     view = nextProgress(view, { step: "saving" });
     expect(view).toMatchObject({ step: "subscriptions", percent: 99, saving: true });
   });

@@ -3,10 +3,12 @@ import {
   type Clock,
   type PaydayRule,
   type SettingsRepository,
+  type SubscriptionStateRepository,
   type Transaction,
   type TransactionRepository,
 } from "@checkzy/core";
 import { homeSampleTransactions } from "./home-sample";
+import { SUBSCRIPTIONS_SAMPLE_STATES, subscriptionsSampleTransactions } from "./subscriptions-sample";
 import { generateHistory, readableSampleTransactions } from "./sample-data";
 import { longListTransactions, transactionsSampleTransactions } from "./transactions-sample";
 
@@ -15,7 +17,7 @@ export type SeedTarget = { readonly transactions: TransactionRepository; readonl
 /** Settings the developer tools write, so a restart shows the settings table survives too. */
 export const DEV_SETTING_KEYS = { dataset: "dev.sampleData", seededAt: "dev.seededAt" } as const;
 
-export type Dataset = "readable" | "history-5y" | "home" | "home-over-budget" | "transactions" | "long-list-5k";
+export type Dataset = "readable" | "history-5y" | "home" | "home-over-budget" | "transactions" | "long-list-5k" | "subscriptions";
 
 /** Rows per saveAll call: keeps each bridge message a few hundred KB. */
 export const SEED_BATCH_SIZE = 5_000;
@@ -65,4 +67,16 @@ export function loadTransactionsSample(target: SeedTarget, clock: Clock): Promis
 /** Replaces every transaction with exactly 5 000 synthetic rows (the long-list scroll check). */
 export function loadLongList(target: SeedTarget, clock: Clock): Promise<number> {
   return replaceAll(target, longListTransactions(clock.now()), "long-list-5k", clock);
+}
+
+/** Replaces every transaction and subscription choice with six months of CHE-9 sample history (the ticket's examples). */
+export async function loadSubscriptionsSample(
+  target: SeedTarget & { readonly subscriptionStates: SubscriptionStateRepository },
+  clock: Clock,
+  rule: PaydayRule,
+): Promise<number> {
+  const count = await replaceAll(target, subscriptionsSampleTransactions(localIsoDate(clock.now()), rule), "subscriptions", clock);
+  await target.subscriptionStates.deleteAll();
+  for (const state of SUBSCRIPTIONS_SAMPLE_STATES) await target.subscriptionStates.save(state);
+  return count;
 }

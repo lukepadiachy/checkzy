@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { decideBackAction, handleBackPress, type BackButtonDeps } from "./back-button";
+import { decideBackAction, handleBackPress, parentPath, type BackButtonDeps } from "./back-button";
 import { createBackStack } from "./back-stack";
 
 function fakeDeps(pathname: string) {
@@ -8,6 +8,7 @@ function fakeDeps(pathname: string) {
     currentPath: () => pathname,
     historyBack: vi.fn(),
     previousStep: vi.fn(),
+    goTo: vi.fn(),
     goHome: vi.fn(),
     exitApp: vi.fn(),
   } satisfies BackButtonDeps;
@@ -89,10 +90,28 @@ describe("decideBackAction", () => {
     [{ overlayOpen: false, pathname: "/transactions", canGoBack: true }, "history-back"],
     [{ overlayOpen: false, pathname: "/transactions", canGoBack: false }, "go-home"],
     [{ overlayOpen: false, pathname: "/", canGoBack: false }, "exit"],
+    [{ overlayOpen: false, pathname: "/subscriptions/dstv", canGoBack: false }, "go-up"],
+    [{ overlayOpen: false, pathname: "/subscriptions/dstv", canGoBack: true }, "history-back"],
     [{ overlayOpen: false, pathname: "/onboarding/payday", canGoBack: true }, "previous-step"],
     [{ overlayOpen: false, pathname: "/onboarding", canGoBack: true }, "exit"],
     [{ overlayOpen: true, pathname: "/onboarding/payday", canGoBack: true }, "close-overlay"],
   ] as const)("%o -> %s", (state, expected) => {
     expect(decideBackAction(state)).toBe(expected);
+  });
+});
+
+describe("go up (CHE-9: a detail opened from a reminder notification)", () => {
+  it("goes to the detail's list when there is no history to go back to", () => {
+    const deps = fakeDeps("/subscriptions/virgin%20active");
+    expect(handleBackPress(false, deps)).toBe("go-up");
+    expect(deps.goTo).toHaveBeenCalledWith("/subscriptions");
+    expect(deps.goHome).not.toHaveBeenCalled();
+  });
+
+  it("knows each screen's list", () => {
+    expect(parentPath("/subscriptions/dstv")).toBe("/subscriptions");
+    expect(parentPath("/transactions/t1")).toBe("/transactions");
+    expect(parentPath("/subscriptions")).toBeNull();
+    expect(parentPath("/")).toBeNull();
   });
 });

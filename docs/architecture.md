@@ -137,7 +137,40 @@ flowchart LR
    `{ categoryId, source }` (`rule` / `ai` / `user`), stored per transaction as `category_source`. The import reads the
    user's merchant rules (`merchant_rules` table, `MerchantRuleRepository` port) once per import.
 6. `DetectRecurring` runs. It's deterministic: group by normalised merchant, interval about 30 ± 3 days, amount tolerance. It flags *new*, *went up*, *possible duplicate* and *long-running*.
+
+   *As built (CHE-9):* the import runs `DetectRecurring` over the stored history plus the new rows (before saving) only to
+   report the count on 06 and the card on 07. Detection is **computed on read**, not stored: the `SubscriptionHunter` reads
+   the money-out rows of the last 800 days (`ChargeHistory` port), runs `DetectRecurring` and caches the result until
+   SQLite's `total_changes()` (any write), the day or the payday changes. Home's callout, the Subscriptions screens and the
+   Transactions "Recurring" badge share that one run. Measured on the emulator: 5 000 rows (4 543 money out) read in 65 ms
+   (median 35 ms) and detected in 11 ms (median 9 ms); 25 000 rows (10 012 in the window) read in 87 ms, detected in 24 ms.
+   Only the user's choices (cancelled / ignored / reminder) are stored, in `subscription_states` (migration 0004).
 7. Everything is saved in one transaction, and the Home and Subscriptions queries are invalidated.
+
+### Recurring detection rules (CHE-9)
+
+Code: `packages/core/src/domain/recurring.ts` (detection) and `subscriptions.ts` (totals, labels, reminders).
+
+| Rule | Value |
+|---|---|
+| Grouping | CHE-8's merchant key. Charges of the same amount on the same day are one occurrence charged N times (two Spotify accounts). |
+| Left out | Money in, bank fees, transfers, savings, cash withdrawals (they repeat, but are the user's own money). |
+| Cadence | Tried in order: weekly (7 days, ±1), monthly (same day of month, ±3; the 31st is the 30th in November), yearly (same date, ±7). |
+| Weekends and SA public holidays | A charge on the working day before or after the expected date always matches, however far that is (Good Friday to Tuesday is 4 days). |
+| Skipped period | One missed period inside a series is allowed; two in a row end it. |
+| Amount stability | Each charge within 50% of the next (otherwise it is something else); within 2% or R1 counts as the same price. |
+| Debit order markers | Capitec's "Debit Order:" and "Recurring Card Purchase:" prefixes. A marked charge counts from its first occurrence. |
+| Minimum occurrences | Unmarked: weekly 4, monthly 3, yearly 2. Marked monthly: 1. |
+| Not a shop you visit often | Unmarked series must hold at least half of that merchant's charges in its time span, and change price at most once. Checkers (often, varying amounts) fails. |
+| Lapsed | Two expected charges missed (one, for yearly) by the newest row in the history: left off the list unless the user cancelled or ignored it. |
+| Monthly total | Sum of active items' monthly equivalents: weekly x 52 / 12, monthly x 1, yearly / 12 (rounded to the cent). A possible duplicate counts every charge (Spotify x2 is R139.98). Yearly total is the exact yearly cost per item. |
+| Went up | The latest price change is an increase at one of the last two charges ("Went up R60"). |
+| Possible duplicate | The latest occurrence was charged more than once that day. |
+| New this month | The merchant's first-ever charge falls in the current payday cycle (`cycleFor`), and the history starts before that cycle. |
+| Check it | A card subscription (not a debit order) in a discretionary category (Subscriptions, Entertainment), charged every month for 6+ months with no gap. Streaming and app subscriptions are the classic forgotten charges; debit orders are contracts people signed deliberately. |
+| Next charge | The next expected date after the latest charge, before any weekend shift, moved on by whole periods until it is today or later. |
+| Reminder | 2 days before the next charge at 09:00 phone time (1 Jan reminds on 30 Dec), inexact (`setAndAllowWhileIdle`): no exact-alarm permission. Rescheduled at start-up, after each import and on every toggle, cancel, ignore or restore. |
+| Known limit | One series per merchant: two different debit orders from the same company show as one (the one that fits the newest charge). |
 
 **AI summary and Ask:** the use cases compute numbers in SQL/TypeScript first.
 The LLM only *phrases* pre-computed facts (summary), or turns a question into a

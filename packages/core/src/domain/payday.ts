@@ -1,6 +1,6 @@
-import { addDays, daysBetween, daysInMonth, isoDate, isWeekend, parseIsoDate, shiftMonth } from "./calendar";
-import { isSaPublicHoliday } from "./sa-public-holidays";
+import { addDays, daysBetween, daysInMonth, isoDate, parseIsoDate, shiftMonth } from "./calendar";
 import type { IsoDate } from "./transaction";
+import { isWorkingDay } from "./working-days";
 
 /**
  * When the user gets paid.
@@ -36,10 +36,6 @@ export function isDayOfMonth(day: number): boolean {
 export function dayOfMonthRule(day: number): PaydayRule {
   if (!isDayOfMonth(day)) throw new RangeError(`Payday must be a whole day from 1 to 31, got ${day}`);
   return { kind: "day-of-month", day };
-}
-
-function isWorkingDay(date: IsoDate): boolean {
-  return !isWeekend(date) && !isSaPublicHoliday(date);
 }
 
 function lastWorkingDayOf(year: number, month: number): IsoDate {

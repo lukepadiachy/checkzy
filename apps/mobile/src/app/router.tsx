@@ -16,6 +16,7 @@ import { PrivacyScreen } from "../features/onboarding/PrivacyScreen";
 import { isOnboardingPath, ONBOARDING_START } from "../features/onboarding/steps";
 import { WelcomeScreen } from "../features/onboarding/WelcomeScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
+import { SubscriptionDetailRoute } from "../features/subscriptions/SubscriptionDetailRoute";
 import { SubscriptionsScreen } from "../features/subscriptions/SubscriptionsScreen";
 import { TransactionDetailRoute } from "../features/transactions/TransactionDetailRoute";
 import { TransactionsScreen } from "../features/transactions/TransactionsScreen";
@@ -86,6 +87,8 @@ const routeTree = rootRoute.addChildren([
   ]),
   createRoute({ getParentRoute: () => rootRoute, path: IMPORT_PATH, component: ImportRoute }),
   createRoute({ getParentRoute: () => rootRoute, path: "/subscriptions", component: SubscriptionsScreen }),
+  // A full page (not a sheet): reminders deep-link straight to it.
+  createRoute({ getParentRoute: () => rootRoute, path: "/subscriptions/$id", component: SubscriptionDetailRoute }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsScreen }),
   onboardingRoute.addChildren([
     createRoute({ getParentRoute: () => onboardingRoute, path: "/", component: WelcomeScreen }),

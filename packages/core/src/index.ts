@@ -80,3 +80,58 @@ export { TOP_MERCHANT_COUNT, topMerchants } from "./domain/top-merchants";
 export type { MerchantSpend } from "./domain/top-merchants";
 export { computeCycleSummary, FEE_HISTORY_CYCLES } from "./use-cases/compute-cycle-summary";
 export type { ComputeCycleSummaryDeps, CycleFees, CycleSummary, HomeSummary } from "./use-cases/compute-cycle-summary";
+export { isWorkingDay, workingDayOnOrAfter, workingDayOnOrBefore } from "./domain/working-days";
+export {
+  CADENCES,
+  canRecur,
+  CHECK_IT_MONTHS,
+  DISCRETIONARY_CATEGORIES,
+  detectRecurring,
+  expectedDate,
+  nextChargeOnOrAfter,
+  NOT_RECURRING_CATEGORIES,
+  recurringMarker,
+} from "./domain/recurring";
+export type {
+  Cadence,
+  Charge,
+  DetectOptions,
+  PriceChange,
+  RecurringEvidence,
+  RecurringFlags,
+  RecurringMarker,
+  RecurringOccurrence,
+  RecurringSeries,
+} from "./domain/recurring";
+export {
+  ATTENTION_LABELS,
+  attentionLabel,
+  CHARGES_PER_YEAR,
+  DEFAULT_SUBSCRIPTION_STATE,
+  isSubscriptionStatus,
+  monthlyEquivalent,
+  nextReminder,
+  PRICE_HISTORY_PERIODS,
+  priceHistory,
+  REMINDER_DAYS_BEFORE,
+  reminderNotificationId,
+  reminderTime,
+  SUBSCRIPTION_STATUSES,
+  subscriptionCharges,
+  subscriptionOverview,
+  toSubscription,
+  yearlyCost,
+} from "./domain/subscriptions";
+export type {
+  AttentionLabel,
+  PricePoint,
+  Subscription,
+  SubscriptionCharge,
+  SubscriptionOverview,
+  SubscriptionState,
+  SubscriptionStatus,
+} from "./domain/subscriptions";
+export { createSubscriptionHunter, LOOKBACK_DAYS, recurringSummary, toCharge } from "./use-cases/subscription-hunter";
+export type { SubscriptionDetail, SubscriptionHunter, SubscriptionHunterDeps } from "./use-cases/subscription-hunter";
+export { remindersFor, setSubscriptionReminder, setSubscriptionStatus, syncReminders } from "./use-cases/subscription-actions";
+export type { ReminderChange, SubscriptionActionDeps } from "./use-cases/subscription-actions";

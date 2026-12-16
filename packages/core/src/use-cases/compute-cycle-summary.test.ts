@@ -88,7 +88,7 @@ describe("computeCycleSummary", () => {
   });
 
   it("hides the recurring callout until something is found", async () => {
-    const found: RecurringSummary = { count: 3, monthlyTotal: { cents: 221_398 }, wentUp: 1, possibleDuplicates: 1, newCount: 1 };
+    const found: RecurringSummary = { count: 3, monthlyTotal: { cents: 221_398 }, yearlyTotal: { cents: 2_656_776 }, wentUp: 1, possibleDuplicates: 1, newCount: 1 };
     const none: RecurringSummary = { ...found, count: 0 };
     expect((await ready(ticketExample, "2026-12-16")).recurring).toBeNull();
     expect((await ready(ticketExample, "2026-12-16", { summarise: () => Promise.resolve(none) })).recurring).toBeNull();

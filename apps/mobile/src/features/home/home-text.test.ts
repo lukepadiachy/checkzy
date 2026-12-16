@@ -51,7 +51,7 @@ describe("merchant rows", () => {
 
 describe("recurringFlags", () => {
   it("lists only the flags that are set", () => {
-    const summary = { count: 4, monthlyTotal: { cents: 221_398 }, wentUp: 1, possibleDuplicates: 1, newCount: 1 };
+    const summary = { count: 4, monthlyTotal: { cents: 221_398 }, yearlyTotal: { cents: 2_656_776 }, wentUp: 1, possibleDuplicates: 1, newCount: 1 };
     expect(recurringFlags(summary)).toBe("1 went up · 1 possible duplicate · 1 new");
     expect(recurringFlags({ ...summary, wentUp: 0, possibleDuplicates: 2, newCount: 0 })).toBe("2 possible duplicates");
   });

@@ -21,6 +21,8 @@ export interface ProgressView {
   readonly bankName: string | null;
   readonly found: number | null;
   readonly categorised: number;
+  /** Debit orders and subscriptions found; null until the check has run. */
+  readonly recurringFound: number | null;
   /** The save has started: it can no longer be cancelled. */
   readonly saving: boolean;
 }
@@ -54,7 +56,7 @@ export interface ImportSession {
 
 const IDLE: ImportState = { status: "idle" };
 
-const START: ProgressView = { step: "reading", percent: 0, pageCount: null, bankName: null, found: null, categorised: 0, saving: false };
+const START: ProgressView = { step: "reading", percent: 0, pageCount: null, bankName: null, found: null, categorised: 0, recurringFound: null, saving: false };
 
 /** Folds one progress event into what 06 Importing shows. */
 export function nextProgress(view: ProgressView, event: ImportProgress): ProgressView {
@@ -77,7 +79,7 @@ export function nextProgress(view: ProgressView, event: ImportProgress): Progres
         percent: 50 + Math.round((45 * event.done) / Math.max(1, event.total)),
       };
     case "subscriptions":
-      return { ...view, step: "subscriptions", percent: 97 };
+      return { ...view, step: "subscriptions", recurringFound: event.found, percent: event.found === null ? 96 : 98 };
     case "saving":
       return { ...view, step: "subscriptions", percent: 99, saving: true };
     default: {

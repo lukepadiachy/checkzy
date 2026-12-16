@@ -174,7 +174,11 @@ function memoryStore() {
   };
 }
 
-function setup(statements: Record<string, ParsedStatement>, extractorOptions: { password?: string } = {}) {
+function setup(
+  statements: Record<string, ParsedStatement>,
+  extractorOptions: { password?: string } = {},
+  findRecurring?: ImportStatementDeps["findRecurring"],
+) {
   const store = memoryStore();
   const extractor = fakeExtractor(extractorOptions);
   const deps: ImportStatementDeps = {
@@ -185,6 +189,7 @@ function setup(statements: Record<string, ParsedStatement>, extractorOptions: { 
     statements: store.repository,
     transactions: { findExistingIds: store.findExistingIds },
     clock: { now: () => NOW },
+    ...(findRecurring === undefined ? {} : { findRecurring }),
   };
   return { importer: createStatementImporter(deps), store, extractor };
 }
@@ -294,6 +299,32 @@ describe("importing a statement", () => {
     });
 
     expect(steps).toEqual(["reading", "finding", "categorising", "subscriptions", "saving"]);
+  });
+
+  it("checks for subscriptions over the new rows and reports how many it found", async () => {
+    const found = { count: 9, monthlyTotal: { cents: 221_398 }, yearlyTotal: { cents: 2_656_776 }, wentUp: 1, possibleDuplicates: 1, newCount: 1 };
+    const seen: number[] = [];
+    const { importer } = setup({ q3: statementOf(THREE_MONTHS) }, {}, (incoming) => {
+      seen.push(incoming.length);
+      return Promise.resolve(found);
+    });
+    const reported: (number | null)[] = [];
+
+    const summary = await importer.importStatement({
+      bytes: pdfBytes("q3"),
+      onProgress: (progress) => {
+        if (progress.step === "subscriptions") reported.push(progress.found);
+      },
+    });
+
+    expect(seen).toEqual([summary.transactionCount]);
+    expect(reported).toEqual([null, 9]);
+    expect(summary.recurring).toBe(found);
+  });
+
+  it("without a detector it finds nothing", async () => {
+    const { importer } = setup({ q3: statementOf(THREE_MONTHS) });
+    expect((await importer.importStatement({ bytes: pdfBytes("q3") })).recurring).toBeNull();
   });
 });
 
