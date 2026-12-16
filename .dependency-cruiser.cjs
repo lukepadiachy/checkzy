@@ -39,6 +39,15 @@ module.exports = {
       to: { path: "^packages/(db|capacitor-ai)/|^@checkzy/(db|capacitor-ai)(/|$)" },
     },
     {
+      name: "features-not-pdf-or-parsers",
+      comment: "Features never read PDFs or touch plugins: pdfjs runs in the worker; the container wires parsers. Tests may use fixtures.",
+      severity: "error",
+      from: { path: "^apps/mobile/src/features/", pathNot: "\\.test\\.tsx?$" },
+      to: {
+        path: "^(pdfjs-dist|@capacitor/.+)(/|$)|(^|/)node_modules/(pdfjs-dist|@capacitor/[^/]+)/|^packages/(statement-parsers|categorisation)/|^@checkzy/(statement-parsers|categorisation)(/|$)",
+      },
+    },
+    {
       name: "adapters-depend-on-core-only",
       comment: "statement-parsers, categorisation and db may import core only (plus their own libraries).",
       severity: "error",

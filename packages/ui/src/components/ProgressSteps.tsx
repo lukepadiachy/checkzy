@@ -7,6 +7,8 @@ export type Step = {
   readonly id: string;
   readonly label: string;
   readonly status: StepStatus;
+  /** A second line, e.g. "3 pages · Capitec layout found" (06 Importing). */
+  readonly detail?: string;
 };
 
 const STATUS_TEXT: Record<StepStatus, string> = {
@@ -18,7 +20,7 @@ const STATUS_TEXT: Record<StepStatus, string> = {
 /** Vertical progress steps (tokens board, used by 06 Importing). Status is in text, not just the icon. */
 export function ProgressSteps({ steps, className }: { steps: readonly Step[]; className?: string }) {
   return (
-    <ol className={cn("flex flex-col gap-3", className)}>
+    <ol className={cn("flex flex-col gap-4", className)}>
       {steps.map((step) => (
         <li
           key={step.id}
@@ -26,9 +28,12 @@ export function ProgressSteps({ steps, className }: { steps: readonly Step[]; cl
           className="flex items-center gap-3"
         >
           <StepMarker status={step.status} />
-          <span className={cn("text-body", step.status === "upcoming" ? "text-muted" : "font-semibold text-text")}>
-            {step.label}
-            <span className="sr-only">, {STATUS_TEXT[step.status]}</span>
+          <span className="flex flex-col">
+            <span className={cn("text-body", step.status === "upcoming" ? "text-muted" : "font-semibold text-text")}>
+              {step.label}
+              <span className="sr-only">, {STATUS_TEXT[step.status]}</span>
+            </span>
+            {step.detail !== undefined && <span className="text-meta text-muted">{step.detail}</span>}
           </span>
         </li>
       ))}
@@ -37,7 +42,7 @@ export function ProgressSteps({ steps, className }: { steps: readonly Step[]; cl
 }
 
 function StepMarker({ status }: { status: StepStatus }) {
-  const base = "inline-flex size-6 shrink-0 items-center justify-center rounded-full";
+  const base = "inline-flex size-7 shrink-0 items-center justify-center rounded-full";
   switch (status) {
     case "done":
       return (

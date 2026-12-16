@@ -1,12 +1,12 @@
 import type { PickedStatementFile } from "@checkzy/core";
-import { useMutation, useMutationState } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useRef, type ChangeEvent, type ReactElement } from "react";
-import { useContainer } from "../../app/container-context";
+import { useImportSession } from "./import-session-context";
 
 /** PDFs only: the system picker greys out everything else. */
 export const PDF_MIME_TYPE = "application/pdf";
 
-const importStatementKey = ["import-statement"] as const;
+export const IMPORT_PATH = "/import";
 
 export function toPickedStatementFile(file: File): PickedStatementFile {
   return { name: file.name, sizeBytes: file.size, readBytes: () => file.arrayBuffer() };
@@ -44,16 +44,12 @@ export function useStatementPicker(onPick: (file: File) => void): { open: () => 
   };
 }
 
-/** Hands a picked statement to the StatementImporter port (a stub until CHE-6). */
-export function useImportStatement() {
-  const { statementImporter } = useContainer();
-  return useMutation({
-    mutationKey: importStatementKey,
-    mutationFn: (file: File) => statementImporter.importStatement(toPickedStatementFile(file)),
-  });
-}
-
-/** Whether a statement was handed over this session (from onboarding or Home). */
-export function useHasReceivedStatement(): boolean {
-  return useMutationState({ filters: { mutationKey: importStatementKey, status: "success" } }).length > 0;
+/** Starts importing a statement and shows the import screens. */
+export function useStartImport(): (file: PickedStatementFile, options?: { replace?: boolean }) => Promise<void> {
+  const session = useImportSession();
+  const navigate = useNavigate();
+  return async (file, { replace = false } = {}) => {
+    session.start(file);
+    await navigate({ to: IMPORT_PATH, replace });
+  };
 }

@@ -1,19 +1,26 @@
-import { Button, formatCycleRange, LockIcon, UploadIcon } from "@checkzy/ui";
+import { Button, Card, formatCycleRange, ListIcon, LockIcon, UploadIcon } from "@checkzy/ui";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useAppSettings, useCycle } from "../../app/app-settings";
-import { useHasReceivedStatement, useImportStatement, useStatementPicker } from "../import/statement-picker";
+import { useContainer } from "../../app/container-context";
+import { countTransactions } from "../import/format";
+import { IMPORT_PATH } from "../import/statement-picker";
+import { transactionKeys } from "../transactions/queries";
 
-/**
- * 10 Home, empty state: before the first import. The dashboard (09 Home) arrives in CHE-7;
- * reading the picked statement arrives in CHE-6.
- */
+function useTransactionCount() {
+  const { transactions } = useContainer();
+  return useQuery({ queryKey: [...transactionKeys.all, "count"], queryFn: () => transactions.count() });
+}
+
+/** 10 Home, empty state, until the first import. The dashboard (09 Home) arrives in CHE-7. */
 export function HomeScreen() {
   const settings = useAppSettings();
   const cycle = useCycle(settings.data?.payday ?? null);
-  const importStatement = useImportStatement();
-  const received = useHasReceivedStatement();
-  const picker = useStatementPicker((file) => {
-    importStatement.mutate(file);
-  });
+  const count = useTransactionCount();
+  const navigate = useNavigate();
+  const openImport = () => {
+    void navigate({ to: IMPORT_PATH });
+  };
 
   return (
     <div className="flex flex-1 flex-col">
@@ -26,34 +33,63 @@ export function HomeScreen() {
           </p>
         )}
       </header>
-
-      <section
-        aria-labelledby="home-empty-title"
-        className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-8 text-center"
-      >
-        <EmptyIllustration />
-        <h1 id="home-empty-title" className="font-display text-title font-bold">
-          Nothing to check yet
-        </h1>
-        <p className="text-body text-muted">
-          Import a Capitec statement and Checkzy will show where your money went, and what's quietly draining it.
-        </p>
-        {picker.input}
-        <Button fullWidth={false} disabled={importStatement.isPending} onClick={picker.open} className="mt-2 px-8">
-          <UploadIcon aria-hidden="true" className="size-5" />
-          Import statement
-        </Button>
-        <p className="flex items-center gap-1.5 text-meta text-muted">
-          <LockIcon aria-hidden="true" className="size-3.5" />
-          Takes about 10 seconds. Stays on your phone.
-        </p>
-        <div role="status" className="text-meta text-muted">
-          {importStatement.isError && <span className="text-danger">Couldn't open that file. Try again.</span>}
-          {/* Stub until CHE-6: the file reached the importer, which does not read it yet. */}
-          {received && !importStatement.isError && "Got your statement. Reading it arrives in the next update."}
-        </div>
-      </section>
+      {count.isPending ? null : count.isSuccess && count.data > 0 ? (
+        <Imported count={count.data} onImport={openImport} />
+      ) : (
+        <Empty onImport={openImport} />
+      )}
     </div>
+  );
+}
+
+function Empty({ onImport }: { onImport: () => void }) {
+  return (
+    <section
+      aria-labelledby="home-empty-title"
+      className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-8 text-center"
+    >
+      <EmptyIllustration />
+      <h1 id="home-empty-title" className="font-display text-title font-bold">
+        Nothing to check yet
+      </h1>
+      <p className="text-body text-muted">
+        Import a Capitec statement and Checkzy will show where your money went, and what's quietly draining it.
+      </p>
+      <Button fullWidth={false} onClick={onImport} className="mt-2 px-8">
+        <UploadIcon aria-hidden="true" className="size-5" />
+        Import statement
+      </Button>
+      <p className="flex items-center gap-1.5 text-meta text-muted">
+        <LockIcon aria-hidden="true" className="size-3.5" />
+        Takes about 10 seconds. Stays on your phone.
+      </p>
+    </section>
+  );
+}
+
+/** Interim until the CHE-7 dashboard: what is imported, and the way to more. */
+function Imported({ count, onImport }: { count: number; onImport: () => void }) {
+  return (
+    <section aria-labelledby="home-imported-title" className="flex flex-col gap-3 px-4">
+      <h1 id="home-imported-title" className="sr-only">
+        Home
+      </h1>
+      <Card className="flex flex-col items-start gap-3 p-4">
+        <ListIcon aria-hidden="true" className="size-6 text-primary" />
+        <p className="text-heading font-bold">{countTransactions(count)} on your phone</p>
+        <p className="text-body text-muted">Your spending dashboard is coming in the next update.</p>
+        <Link
+          to="/transactions"
+          className="inline-flex min-h-12 items-center font-semibold text-primary focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          See transactions
+        </Link>
+      </Card>
+      <Button variant="secondary" onClick={onImport}>
+        <UploadIcon aria-hidden="true" className="size-5" />
+        Import another statement
+      </Button>
+    </section>
   );
 }
 

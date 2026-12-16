@@ -1,22 +1,28 @@
 import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
-import type {
-  CategoryRepository,
-  Clock,
-  SettingsRepository,
-  StatementImporter,
-  StatementRepository,
-  TransactionRepository,
+import { createRuleCategoriser } from "@checkzy/categorisation";
+import {
+  createStatementImporter,
+  type CategoryRepository,
+  type Clock,
+  type PdfTextExtractor,
+  type SettingsRepository,
+  type SharedStatementSource,
+  type StatementImporter,
+  type StatementRepository,
+  type TransactionRepository,
 } from "@checkzy/core";
 import { createStore, openCapacitorSqlite, type SqliteDriver } from "@checkzy/db";
+import { createStatementParsers } from "@checkzy/statement-parsers";
 import { Capacitor } from "@capacitor/core";
+import { createSharedStatements } from "./adapters/statement-share";
+import { webCryptoHasher } from "./adapters/web-crypto-hasher";
+import { createWorkerPdfTextExtractor } from "./adapters/worker-pdf-text-extractor";
 import { recordTiming } from "./perf-log";
-import { statementImporterStub } from "./statement-import-stub";
 import { startWebSqlite } from "./web-sqlite";
 
 /**
  * Composition root: the ONLY module that knows concrete adapters. Features get ports
  * from here (via useContainer), and tests build a container with fakes instead.
- * Adapters arrive with their tickets: db (CHE-4), parsers (CHE-6), ai (CHE-11).
  */
 export interface Container {
   readonly clock: Clock;
@@ -24,8 +30,11 @@ export interface Container {
   readonly categories: CategoryRepository;
   readonly statements: StatementRepository;
   readonly settings: SettingsRepository;
-  /** Takes a picked statement PDF. A stub until CHE-6 wires the parser. */
+  /** pdfjs in a Web Worker; tests swap in a Node reader. */
+  readonly pdfTextExtractor: PdfTextExtractor;
   readonly statementImporter: StatementImporter;
+  /** PDFs shared into the app (Android share sheet / "Open with"); nothing in the browser. */
+  readonly sharedStatements: SharedStatementSource;
 }
 
 /** The plugin stores it as databases/checkzySQLite.db in the app's private storage. */
@@ -55,5 +64,24 @@ export function createContainer(overrides: Partial<Container> = {}): Container {
       recordTiming("Database open (key, SQLCipher, migrations)", openMs);
     },
   });
-  return { clock: systemClock, statementImporter: statementImporterStub, ...store, ...overrides };
+  const base = {
+    clock: systemClock,
+    pdfTextExtractor: overrides.pdfTextExtractor ?? createWorkerPdfTextExtractor(),
+    sharedStatements: overrides.sharedStatements ?? createSharedStatements(),
+    ...store,
+    ...overrides,
+  };
+  // Built from the final repositories, so a test container's importer writes to the test database.
+  const statementImporter =
+    overrides.statementImporter ??
+    createStatementImporter({
+      extractor: base.pdfTextExtractor,
+      parsers: createStatementParsers(),
+      categoriser: createRuleCategoriser(),
+      hasher: webCryptoHasher,
+      statements: base.statements,
+      transactions: base.transactions,
+      clock: base.clock,
+    });
+  return { ...base, statementImporter };
 }

@@ -7,6 +7,8 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 import { HomeScreen } from "../features/home/HomeScreen";
+import { ImportRoute } from "../features/import/ImportRoute";
+import { IMPORT_PATH } from "../features/import/statement-picker";
 import { FirstImportScreen } from "../features/onboarding/FirstImportScreen";
 import { OnboardingLayout } from "../features/onboarding/OnboardingLayout";
 import { PaydayScreen } from "../features/onboarding/PaydayScreen";
@@ -16,7 +18,7 @@ import { WelcomeScreen } from "../features/onboarding/WelcomeScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { SubscriptionsScreen } from "../features/subscriptions/SubscriptionsScreen";
 import { TransactionDetailRoute } from "../features/transactions/TransactionDetailRoute";
-import { TransactionsScreen } from "../features/transactions/TransactionsScreen";
+import { NEEDS_CATEGORY_PATH, NeedsCategoryScreen, TransactionsScreen } from "../features/transactions/TransactionsScreen";
 import { appSettingsQuery } from "./app-settings";
 import type { Container } from "./container";
 import { HOME_PATH } from "./paths";
@@ -38,7 +40,9 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
       staleTime: "static",
     });
     const inOnboarding = isOnboardingPath(location.pathname);
-    if (!onboardingComplete && !inOnboarding) {
+    // A statement shared before onboarding is finished still imports; onboarding follows.
+    const importing = location.pathname === IMPORT_PATH;
+    if (!onboardingComplete && !inOnboarding && !importing) {
       // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's redirect protocol
       throw redirect({ to: ONBOARDING_START, replace: true });
     }
@@ -60,6 +64,8 @@ const onboardingRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: "/", component: HomeScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: "/transactions", component: TransactionsScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: NEEDS_CATEGORY_PATH, component: NeedsCategoryScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: IMPORT_PATH, component: ImportRoute }),
   createRoute({ getParentRoute: () => rootRoute, path: "/transactions/$id", component: TransactionDetailRoute }),
   createRoute({ getParentRoute: () => rootRoute, path: "/subscriptions", component: SubscriptionsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsScreen }),
