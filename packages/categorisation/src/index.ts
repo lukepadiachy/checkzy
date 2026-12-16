@@ -8,4 +8,5 @@ export {
 } from "./categorisers";
 export { createPhraseMatcher, normalise } from "./phrase-matcher";
 export type { PhraseMatcher } from "./phrase-matcher";
+export { merchantName, merchantNormaliser } from "./merchant-names";
 export { SA_DICTIONARY } from "./sa-merchants";
