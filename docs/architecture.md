@@ -131,6 +131,11 @@ flowchart LR
    3. `EmbeddingCategoriser` (nearest labelled merchant, accepted when cosine ≥ threshold)
    4. `LlmCategoriser` (JSON-schema output, only if a model is installed)
    5. `Uncategorised`
+
+   *As built (CHE-6/CHE-8):* fee lines come first (a fee part carries the merchant's name but is always the bank's), then
+   `UserRuleCategoriser`, the dictionary and Capitec's own label; links 3 and 4 arrive with CHE-11. Each link returns
+   `{ categoryId, source }` (`rule` / `ai` / `user`), stored per transaction as `category_source`. The import reads the
+   user's merchant rules (`merchant_rules` table, `MerchantRuleRepository` port) once per import.
 6. `DetectRecurring` runs. It's deterministic: group by normalised merchant, interval about 30 ± 3 days, amount tolerance. It flags *new*, *went up*, *possible duplicate* and *long-running*.
 7. Everything is saved in one transaction, and the Home and Subscriptions queries are invalidated.
 
