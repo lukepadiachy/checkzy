@@ -12,8 +12,8 @@ const PERCENT = 100;
 
 /**
  * Change vs the last cycle, for one category.
- * - `no-history`: the last cycle has no transactions at all (e.g. the first imported month), so
- *   there is nothing fair to compare with and no badge shows.
+ * - `no-history`: the last cycle is not fully imported (e.g. the first statement starts part-way
+ *   through it), so there is nothing fair to compare with and no badge shows.
  * - `new`: the last cycle had transactions but nothing in this category ("New" badge).
  * - `unchanged`: the change rounds to 0%.
  * - `up` / `down`: whole percent, rounded half up ("▲ 38%").
@@ -72,10 +72,11 @@ function percentRisen(item: CategorySpend): number {
 export function spendingBreakdown(
   thisCycle: readonly Transaction[],
   lastCycle: readonly Transaction[],
+  lastCycleComplete = lastCycle.length > 0,
 ): SpendingBreakdown {
   const now = spentByCategory(thisCycle);
   const before = spentByCategory(lastCycle);
-  const lastCycleHasData = lastCycle.length > 0;
+  const lastCycleHasData = lastCycleComplete && lastCycle.length > 0;
 
   const ranked = [...now.entries()]
     .filter(([categoryId, cents]) => categoryId !== OTHER_CATEGORY && cents > 0)

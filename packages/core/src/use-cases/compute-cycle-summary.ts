@@ -73,7 +73,10 @@ export async function computeCycleSummary(
     deps.recurring.summarise(),
   ]);
   const thisCycle = within(rows, cycle);
-  const lastCycle = within(rows, cycles[1] ?? cycle);
+  const previous = cycles[1] ?? cycle;
+  const lastCycle = within(rows, previous);
+  // A partly imported last cycle would skew every "vs last cycle" badge; history must start before it.
+  const lastCycleComplete = rows.some((row) => row.date < previous.start);
   const income = incomeCents(thisCycle);
   const spending = spentCents(thisCycle);
   const days = daysToPayday(cycle, today);
@@ -87,7 +90,7 @@ export async function computeCycleSummary(
       income: money(income),
       spending: money(spending),
       safeToSpend: safeToSpend(income, spending, days),
-      breakdown: spendingBreakdown(thisCycle, lastCycle),
+      breakdown: spendingBreakdown(thisCycle, lastCycle, lastCycleComplete),
       merchants: topMerchants(thisCycle, (description) => deps.merchants.merchantName(description)),
       fees: { thisCycle: money(feeCents(thisCycle)), lastThreeCycles: money(feeCents(rows)) },
       recurring: recurring !== null && recurring.count > 0 ? recurring : null,

@@ -75,6 +75,13 @@ describe("computeCycleSummary", () => {
     expect(groceries?.change).toEqual({ kind: "up", percent: 43 });
   });
 
+  it("shows no change badges when the last cycle is only partly imported", async () => {
+    // The first statement starts on 1 Nov, part-way through the 25 Oct to 24 Nov cycle.
+    const partial = ticketExample.filter((row) => row.date >= "2026-11-01");
+    const summary = await ready(partial, "2026-12-16");
+    expect(summary.breakdown.top.every((item) => item.change.kind === "no-history")).toBe(true);
+  });
+
   it("rolls over on payday: 25 Dec starts 25 Dec to 24 Jan, with nothing spent yet", async () => {
     const summary = await ready(ticketExample, "2026-12-25");
     expect(summary.cycle).toEqual({ start: "2026-12-25", end: "2027-01-24" });
