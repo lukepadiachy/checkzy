@@ -18,6 +18,17 @@ describe("Developer tools on Settings (dev builds)", () => {
     expect(await within(panel).findByText("readable")).toBeInTheDocument();
   });
 
+  it("loads the Home sample (three synthetic cycles) for the payday in settings", async () => {
+    const user = userEvent.setup();
+    const { container } = await renderApp("/settings", await createTestContainer({ seed: false }));
+    const panel = await screen.findByRole("region", { name: "Developer tools" });
+
+    await user.click(within(panel).getByRole("button", { name: "Load Home sample" }));
+
+    expect(await within(panel).findByText(/^Loaded \d+ Home sample rows$/)).toBeInTheDocument();
+    expect(await container.settings.get("dev.sampleData")).toBe("home");
+  });
+
   it("times the queries and lists each one", async () => {
     const user = userEvent.setup();
     await renderApp("/settings");

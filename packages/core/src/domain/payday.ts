@@ -1,4 +1,4 @@
-import { addDays, daysInMonth, isoDate, isWeekend, parseIsoDate, shiftMonth } from "./calendar";
+import { addDays, daysBetween, daysInMonth, isoDate, isWeekend, parseIsoDate, shiftMonth } from "./calendar";
 import { isSaPublicHoliday } from "./sa-public-holidays";
 import type { IsoDate } from "./transaction";
 
@@ -76,4 +76,14 @@ export function cycleFor(rule: PaydayRule, today: IsoDate): PaydayCycle {
   const start = paidThisMonth ? thisMonths : paydayInMonth(rule, startMonth.year, startMonth.month);
   const nextPayday = paidThisMonth ? paydayInMonth(rule, nextMonth.year, nextMonth.month) : thisMonths;
   return { start, end: addDays(nextPayday, -1) };
+}
+
+/** The cycle just before `cycle` (it ends the day before this one starts). */
+export function previousCycle(rule: PaydayRule, cycle: PaydayCycle): PaydayCycle {
+  return cycleFor(rule, addDays(cycle.start, -1));
+}
+
+/** Days left in the cycle, counting today: 16 Dec in a cycle ending 24 Dec is 9 days. */
+export function daysToPayday(cycle: PaydayCycle, today: IsoDate): number {
+  return daysBetween(today, cycle.end) + 1;
 }

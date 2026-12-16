@@ -19,7 +19,7 @@ appId: za.co.checkzy.app
 - assertVisible: ".*transactions · 1 Sep → 30 Nov 2026 · Capitec"
 - assertVisible: "Capitec fees"
 - tapOn: "Go to Home"
-- tapOn: "Import another statement"
+- tapOn: "Import statement"
 - tapOn: "Browse files"
 - tapOn: "capitec-3-month.fake.pdf"
 - assertVisible: "You've already imported this one"

@@ -18,5 +18,5 @@ export type { Step, StepStatus } from "./components/ProgressSteps";
 export { ScreenHeader } from "./components/ScreenHeader";
 export { cn } from "./cn";
 export { formatCycleRange, formatDateRange, formatDayMonth } from "./format/format-cycle";
-export { formatRand } from "./format/format-rand";
+export { formatRand, formatWholeRand } from "./format/format-rand";
 export * from "./icons";

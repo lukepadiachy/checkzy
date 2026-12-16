@@ -108,7 +108,7 @@ describe("importing a 3-month statement from the file picker", () => {
 
     await user.click(screen.getByRole("button", { name: "Go to Home" }));
 
-    expect(await screen.findByText(/transactions on your phone/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Safe to spend" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
   });
 
@@ -132,7 +132,7 @@ describe("the same statement twice", () => {
     await screen.findByRole("heading", { level: 1, name: "Sharp, all imported." }, SLOW);
     const before = await container.transactions.count();
     await user.click(screen.getByRole("button", { name: "Go to Home" }));
-    await user.click(await screen.findByRole("button", { name: "Import another statement" }));
+    await user.click(await screen.findByRole("button", { name: "Import statement" }));
 
     await importFixture(user, FIXTURES.threeMonth);
 
@@ -149,7 +149,7 @@ describe("the same statement twice", () => {
     await screen.findByRole("heading", { level: 1, name: "Sharp, all imported." }, SLOW);
     const before = await container.transactions.count();
     await user.click(screen.getByRole("button", { name: "Go to Home" }));
-    await user.click(await screen.findByRole("button", { name: "Import another statement" }));
+    await user.click(await screen.findByRole("button", { name: "Import statement" }));
 
     await importFixture(user, FIXTURES.octoberOverlap);
 

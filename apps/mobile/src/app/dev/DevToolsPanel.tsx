@@ -1,10 +1,12 @@
+import { DEFAULT_PAYDAY_RULE } from "@checkzy/core";
 import { Button, Card } from "@checkzy/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useAppSettings } from "../app-settings";
 import { useContainer } from "../container-context";
 import { perfEntries } from "../perf-log";
 import { formatTiming, runQueryTimings, type QueryTiming } from "./query-timings";
-import { DEV_SETTING_KEYS, loadFiveYearHistory, loadReadableSample } from "./seed";
+import { DEV_SETTING_KEYS, loadFiveYearHistory, loadHomeSample, loadReadableSample } from "./seed";
 
 const LOG_PREFIX = "[checkzy-perf]";
 
@@ -33,6 +35,7 @@ export function DevToolsPanel() {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [timings, setTimings] = useState<readonly QueryTiming[]>([]);
+  const payday = useAppSettings().data?.payday ?? null;
 
   const status = useQuery({
     queryKey: ["dev-tools", "status"],
@@ -75,6 +78,12 @@ export function DevToolsPanel() {
       return `Loaded ${count} rows (5 years) in ${(performance.now() - started).toFixed(0)} ms`;
     });
 
+  const loadHome = (overBudget: boolean) =>
+    act(overBudget ? "Load Home over budget" : "Load Home sample", async () => {
+      const count = await loadHomeSample(container, container.clock, payday ?? DEFAULT_PAYDAY_RULE, overBudget);
+      return `Loaded ${count} Home sample rows${overBudget ? " (over budget)" : ""}`;
+    });
+
   const timeQueries = () =>
     act("Time queries", async () => {
       const results = await runQueryTimings(container.transactions, container.clock.now());
@@ -110,6 +119,12 @@ export function DevToolsPanel() {
       </Button>
       <Button variant="secondary" disabled={busy !== null} onClick={() => void loadHistory()}>
         Load 5 years (25,000 rows)
+      </Button>
+      <Button variant="secondary" disabled={busy !== null} onClick={() => void loadHome(false)}>
+        Load Home sample
+      </Button>
+      <Button variant="secondary" disabled={busy !== null} onClick={() => void loadHome(true)}>
+        Load Home sample (over budget)
       </Button>
       <Button variant="secondary" disabled={busy !== null} onClick={() => void timeQueries()}>
         Time queries

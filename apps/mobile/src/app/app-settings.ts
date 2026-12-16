@@ -2,7 +2,6 @@ import {
   completeOnboarding,
   cycleFor,
   loadAppSettings,
-  localIsoDate,
   savePayday,
   type AppSettings,
   type PaydayCycle,
@@ -11,6 +10,7 @@ import {
 } from "@checkzy/core";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContainer } from "./container-context";
+import { useToday } from "./today";
 
 /*
  * App settings (payday, onboarding done) as one cached query. The router's start-up gate reads
@@ -59,8 +59,8 @@ export function useCompleteOnboarding() {
   });
 }
 
-/** The payday cycle today falls in, by the phone's own calendar (SAST). */
+/** The payday cycle today falls in, by the phone's own calendar (SAST); moves on at payday. */
 export function useCycle(rule: PaydayRule | null): PaydayCycle | null {
-  const { clock } = useContainer();
-  return rule === null ? null : cycleFor(rule, localIsoDate(clock.now()));
+  const today = useToday();
+  return rule === null ? null : cycleFor(rule, today);
 }

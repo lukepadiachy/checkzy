@@ -1,4 +1,12 @@
-import type { Clock, SettingsRepository, Transaction, TransactionRepository } from "@checkzy/core";
+import {
+  localIsoDate,
+  type Clock,
+  type PaydayRule,
+  type SettingsRepository,
+  type Transaction,
+  type TransactionRepository,
+} from "@checkzy/core";
+import { homeSampleTransactions } from "./home-sample";
 import { generateHistory, readableSampleTransactions } from "./sample-data";
 
 export type SeedTarget = { readonly transactions: TransactionRepository; readonly settings: SettingsRepository };
@@ -6,7 +14,7 @@ export type SeedTarget = { readonly transactions: TransactionRepository; readonl
 /** Settings the developer tools write, so a restart shows the settings table survives too. */
 export const DEV_SETTING_KEYS = { dataset: "dev.sampleData", seededAt: "dev.seededAt" } as const;
 
-export type Dataset = "readable" | "history-5y";
+export type Dataset = "readable" | "history-5y" | "home" | "home-over-budget";
 
 /** Rows per saveAll call: keeps each bridge message a few hundred KB. */
 export const SEED_BATCH_SIZE = 5_000;
@@ -40,4 +48,10 @@ export function loadFiveYearHistory(
   onProgress?: (saved: number, total: number) => void,
 ): Promise<number> {
   return replaceAll(target, generateHistory({ today: clock.now(), years: 5 }), "history-5y", clock, onProgress);
+}
+
+/** Replaces every transaction with three cycles of synthetic history for 09 Home (CHE-7). */
+export function loadHomeSample(target: SeedTarget, clock: Clock, rule: PaydayRule, overBudget = false): Promise<number> {
+  const rows = homeSampleTransactions({ rule, today: localIsoDate(clock.now()), overBudget });
+  return replaceAll(target, rows, overBudget ? "home-over-budget" : "home", clock);
 }
