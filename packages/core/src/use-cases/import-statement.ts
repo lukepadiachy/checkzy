@@ -14,6 +14,7 @@ import type { Categoriser } from "../ports/categoriser";
 import type { Clock } from "../ports/clock";
 import type { Hasher } from "../ports/hasher";
 import type { PdfTextExtractor } from "../ports/pdf-text-extractor";
+import type { RecurringSummary } from "../ports/recurring-summary-source";
 import type { ImportRequest, StatementImporter } from "../ports/statement-importer";
 import type { StatementParser } from "../ports/statement-parser";
 import type { StatementRepository } from "../ports/statement-repository";
@@ -40,6 +41,8 @@ export interface ImportStatementDeps {
   readonly statements: StatementRepository;
   readonly transactions: Pick<TransactionRepository, "findExistingIds">;
   readonly clock: Clock;
+  /** DetectRecurring over the history plus these rows (the "Checking for subscriptions" step); none found without it. */
+  readonly findRecurring?: (incoming: readonly Transaction[]) => Promise<RecurringSummary | null>;
 }
 
 /** Read, parse, check totals, skip duplicates, categorise, then save once: Cancel before "saving" or any failure saves nothing; from "saving" on, Cancel is ignored. */
@@ -101,8 +104,9 @@ async function importStatement(deps: ImportStatementDeps, request: ImportRequest
   const categoriser = await deps.loadCategoriser();
   const transactions = await categoriseRows(categoriser, parsed.rows, ids, statement.id, report, signal);
 
-  // Checking for subscriptions (06 Importing, step 4) arrives with DetectRecurring in CHE-9.
-  report({ step: "subscriptions", found: 0 });
+  report({ step: "subscriptions", found: null });
+  const recurring = deps.findRecurring === undefined ? null : await deps.findRecurring(transactions);
+  report({ step: "subscriptions", found: recurring?.count ?? 0 });
   throwIfCancelled(signal);
   report({ step: "saving" });
 
@@ -116,6 +120,7 @@ async function importStatement(deps: ImportStatementDeps, request: ImportRequest
     moneyOut: parsed.totals.moneyOut,
     fees: parsed.totals.fees,
     categorisedCount: transactions.filter((transaction) => transaction.categoryId !== null).length,
+    recurring,
   };
 }
 

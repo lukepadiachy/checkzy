@@ -1,5 +1,6 @@
 export type { CategoryRepository } from "./category-repository";
 export type { Categoriser } from "./categoriser";
+export type { ChargeHistory } from "./charge-history";
 export type { Clock } from "./clock";
 export type { EmbeddingService } from "./embedding-service";
 export type { Hasher } from "./hasher";
@@ -22,3 +23,5 @@ export type {
   TransactionPage,
   TransactionRepository,
 } from "./transaction-repository";
+export type { Reminder, ReminderPermission, ReminderScheduler } from "./reminder-scheduler";
+export type { SubscriptionStateRepository } from "./subscription-state-repository";
