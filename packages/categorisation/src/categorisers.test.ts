@@ -19,6 +19,11 @@ function row(description: string, overrides: Partial<StatementRow> = {}): Statem
 
 const categoriser = createRuleCategoriser();
 
+/** The category the built-in rules give a row, or null. */
+async function categoryOf(statementRow: StatementRow): Promise<string | null> {
+  return (await categoriser.categorise(statementRow))?.categoryId ?? null;
+}
+
 describe("South African merchants", () => {
   it.each([
     ["Card Purchase: Checkers Hyper Sandton (Card 1234)", "groceries"],
@@ -46,25 +51,25 @@ describe("South African merchants", () => {
     ["Cash Withdrawal: ATM Sandton", "other"],
     ["School Fees: Sample Primary", "other"],
   ])("%s is %s", async (description, expected) => {
-    expect(await categoriser.categorise(row(description))).toBe(expected);
+    expect(await categoryOf(row(description))).toBe(expected);
   });
 
   it("matches whole words only", async () => {
     // "coffee" holds "fee"; "Spartan" holds "spar".
-    expect(await categoriser.categorise(row("Card Purchase: Spartan Tools"))).toBeNull();
-    expect(await categoriser.categorise(row("Bean There Coffee"))).toBe("takeaways");
+    expect(await categoryOf(row("Card Purchase: Spartan Tools"))).toBeNull();
+    expect(await categoryOf(row("Bean There Coffee"))).toBe("takeaways");
   });
 });
 
 describe("fees", () => {
   it("a fee line is a bank fee whatever its description says", async () => {
-    expect(await categoriser.categorise(row("Fee: Card Purchase: Checkers", { isFee: true, amount: money(-600) }))).toBe(
+    expect(await categoryOf(row("Fee: Card Purchase: Checkers", { isFee: true, amount: money(-600) }))).toBe(
       "bank-fees",
     );
   });
 
   it.each(["SMS Notification Fee: 1 notification(s)", "Monthly Account Admin Fee"])("%s is a bank fee", async (text) => {
-    expect(await categoriser.categorise(row(text))).toBe("bank-fees");
+    expect(await categoryOf(row(text))).toBe("bank-fees");
   });
 });
 
@@ -84,31 +89,32 @@ describe("Capitec's own category, when the dictionary does not know the merchant
     ["Home Loan", "rent-home"],
     ["Betting/Lottery", "entertainment"],
   ])("%s is %s", async (bankCategory, expected) => {
-    expect(await categoriser.categorise(row("Card Purchase: Zq Trading 0042", { bankCategory }))).toBe(expected);
+    expect(await categoryOf(row("Card Purchase: Zq Trading 0042", { bankCategory }))).toBe(expected);
   });
 
   it("interest going out is a bank charge, coming in is income", async () => {
     const unknown = "Zq 0042";
-    expect(await categoriser.categorise(row(unknown, { bankCategory: "Interest", amount: money(-500) }))).toBe("bank-fees");
-    expect(await categoriser.categorise(row(unknown, { bankCategory: "Interest", amount: money(500) }))).toBe("income");
+    expect(await categoryOf(row(unknown, { bankCategory: "Interest", amount: money(-500) }))).toBe("bank-fees");
+    expect(await categoryOf(row(unknown, { bankCategory: "Interest", amount: money(500) }))).toBe("income");
   });
 
   it.each(["Other", "Uncategorised", null])("%s leaves the row needing a category", async (bankCategory) => {
-    expect(await categoriser.categorise(row("Card Purchase: Zq Trading 0042", { bankCategory }))).toBeNull();
+    expect(await categoryOf(row("Card Purchase: Zq Trading 0042", { bankCategory }))).toBeNull();
   });
 
   it("the merchant dictionary wins over the bank's label", async () => {
-    expect(await categoriser.categorise(row("Card Purchase: Checkers", { bankCategory: "Other Income" }))).toBe("groceries");
+    expect(await categoryOf(row("Card Purchase: Checkers", { bankCategory: "Other Income" }))).toBe("groceries");
   });
 });
 
 describe("the chain", () => {
   it("asks each link in order and stops at the first answer", async () => {
-    const second = { categorise: vi.fn(() => Promise.resolve("groceries")) } satisfies Categoriser;
-    const third = { categorise: vi.fn(() => Promise.resolve("other")) } satisfies Categoriser;
+    const groceries = { categoryId: "groceries", source: "rule" } as const;
+    const second = { categorise: vi.fn(() => Promise.resolve(groceries)) } satisfies Categoriser;
+    const third = { categorise: vi.fn(() => Promise.resolve({ categoryId: "other", source: "rule" as const })) } satisfies Categoriser;
     const chain = createCategoriserChain([{ categorise: () => Promise.resolve(null) }, second, third]);
 
-    expect(await chain.categorise(row("x"))).toBe("groceries");
+    expect(await chain.categorise(row("x"))).toEqual(groceries);
     expect(third.categorise).not.toHaveBeenCalled();
   });
 

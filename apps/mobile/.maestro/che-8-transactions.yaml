@@ -1,0 +1,92 @@
+# CHE-8 main journey with SYNTHETIC data (no statement on the device): Settings > Developer tools
+# "Load Transactions sample" -> list grouped by day -> search by merchant and by amount -> the
+# "Needs a category" chip -> detail -> change one category -> "Apply to all Kwikspar transactions"
+# -> all seven Kwikspar rows move -> "Load 5,000 rows" and a long fling without blank rows.
+# Needs a build with developer tools: VITE_CHECKZY_DEV_TOOLS=true pnpm android:build
+#   maestro --device emulator-5554 test apps/mobile/.maestro/che-8-transactions.yaml
+appId: za.co.checkzy.app
+---
+- launchApp:
+    clearState: true
+- tapOn: "Get started"
+- tapOn: "Sounds good"
+- tapOn: "Continue"
+- tapOn: "Skip for now"
+
+# Seventeen synthetic rows: seven Kwikspar purchases and three that need a category.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Load Transactions sample"
+- tapOn: "Load Transactions sample"
+- extendedWaitUntil:
+    visible: "Loaded 17 Transactions sample rows"
+    timeout: 10000
+- tapOn: "Transactions"
+
+# 1. Grouped by day, newest first, with each day's total.
+- assertVisible: "Transactions"
+- assertVisible: "−R538.10"
+- assertVisible: "Needs a category \\(3\\)"
+
+# 2. Search by merchant.
+- tapOn: "Search merchants or amounts"
+- inputText: "kwik"
+- assertVisible: "Kwikspar.*"
+- assertNotVisible: "Engen.*"
+- eraseText: 10
+
+# 3. Search by amount.
+- inputText: "342,60"
+- assertVisible: ".*−R342.60.*"
+- assertNotVisible: "Engen.*"
+- eraseText: 10
+- hideKeyboard
+
+# 4. Needs a category: give one a category and the count drops live.
+- tapOn: "Needs a category \\(3\\)"
+- tapOn: "Sample Food Stall.*"
+- tapOn: "Change category"
+- tapOn: "Takeaways"
+- tapOn: "Save category"
+- assertVisible: "Categorised by you"
+- tapOn: "Done"
+- assertVisible: "Needs a category \\(2\\)"
+- tapOn: "All"
+
+# 5-7. Detail, the picker and Apply to all.
+- tapOn:
+    text: "Kwikspar.*−R342.60.*"
+- assertVisible: "On your statement"
+- assertVisible: "POS PURCHASE KWIKSPAR SAMPLE 0000\\*0000"
+- assertVisible: "Categorised by rule"
+- assertVisible: "7 transactions, now and in future imports"
+- tapOn: "Change category"
+- assertVisible: "Choose a category"
+- tapOn: "Takeaways"
+- tapOn: "Save category"
+- assertVisible: "Categorised by you"
+- tapOn: "Apply to all Kwikspar transactions"
+- tapOn: "Done"
+- tapOn: "Search merchants or amounts"
+- inputText: "kwik"
+- assertNotVisible: ".*Groceries.*"
+- assertVisible: ".*Takeaways.*"
+- eraseText: 10
+- hideKeyboard
+
+# 9. Long list: 5 000 rows, a fast fling, rows (not blanks) on screen.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Load 5,000 rows"
+- tapOn: "Load 5,000 rows"
+- extendedWaitUntil:
+    visible: "Loaded 5000 rows"
+    timeout: 30000
+- tapOn: "Transactions"
+- repeat:
+    times: 10
+    commands:
+      - swipe:
+          direction: UP
+          duration: 150
+- assertVisible: ".*−R.*"

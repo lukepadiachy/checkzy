@@ -87,15 +87,17 @@ describe("importing a 3-month statement from the file picker", () => {
     expect(await container.statements.list()).toHaveLength(1);
   });
 
-  it("the transactions that need a category open under Needs a category", async () => {
+  it("the transactions that need a category open on Transactions with the Needs a category chip on", async () => {
     const user = userEvent.setup();
-    await openImport();
+    const { router } = await openImport();
     await importFixture(user, FIXTURES.threeMonth);
     await screen.findByRole("heading", { level: 1, name: "Sharp, all imported." }, SLOW);
 
     await user.click(screen.getByRole("link", { name: /need a category/ }));
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Needs a category" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Transactions" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Needs a category \(\d+\)$/ })).toHaveAttribute("aria-pressed", "true");
+    expect(router.state.location.search).toEqual({ filter: "needs-category" });
     const rows = await screen.findAllByText("Needs a category", { selector: "span" });
     expect(rows.length).toBeGreaterThan(0);
   });

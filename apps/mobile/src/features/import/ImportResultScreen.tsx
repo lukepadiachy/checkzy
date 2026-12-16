@@ -1,7 +1,7 @@
 import type { ImportSummary } from "@checkzy/core";
 import { Button, Card, CheckIcon, ChevronRightIcon, formatDateRange, formatRand, WarningIcon } from "@checkzy/ui";
 import { Link } from "@tanstack/react-router";
-import { NEEDS_CATEGORY_PATH } from "../transactions/TransactionsScreen";
+import { NEEDS_CATEGORY } from "../transactions/transactions-search";
 import { countTransactions, formatPercent } from "./format";
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -39,7 +39,8 @@ export function ImportResultScreen({ summary, onDone }: { summary: ImportSummary
       {needsCategory > 0 && (
         <Card className="p-0">
           <Link
-            to={NEEDS_CATEGORY_PATH}
+            to="/transactions"
+            search={{ filter: NEEDS_CATEGORY }}
             className="flex min-h-12 items-center gap-3 rounded-card px-4 py-3.5 focus-visible:outline-2 focus-visible:outline-primary"
           >
             <WarningIcon aria-hidden="true" className="size-5 shrink-0 text-on-amber-soft" />

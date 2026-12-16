@@ -30,6 +30,7 @@ export function readableSampleTransactions(today: Date): Transaction[] {
     amount: money(cents),
     balance: null,
     categoryId,
+    categorySource: categoryId === null ? null : "rule",
     statementId: null,
   }));
 }
@@ -97,6 +98,7 @@ export function generateHistory({ today, years, seed = 2026 }: HistoryOptions): 
       amount: money(cents),
       balance: money(balanceCents),
       categoryId,
+      categorySource: categoryId === null ? null : "rule",
       statementId: null,
     });
   };

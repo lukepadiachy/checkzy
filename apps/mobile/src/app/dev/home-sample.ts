@@ -99,6 +99,7 @@ function toTransactions(rows: readonly Row[], cycle: PaydayCycle, today: IsoDate
       amount: money(row.cents),
       balance: null,
       categoryId: row.categoryId,
+      categorySource: "rule",
       statementId: null,
     };
   });

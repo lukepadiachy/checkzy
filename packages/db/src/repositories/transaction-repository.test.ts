@@ -1,17 +1,19 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { money, type Transaction } from "@checkzy/core";
+import { money, type Categorisation, type Transaction } from "@checkzy/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { createStore } from "../store";
 import { aTransaction } from "../testing/fixtures";
-import { createTestStore } from "../testing";
+import { createTestStore, firstWordMerchants } from "../testing";
 import { createNodeSqliteDriver } from "../testing/node-sqlite-driver";
+
+const byUser = (categoryId: string): Categorisation => ({ categoryId, source: "user" });
 
 describe("transaction repository", () => {
   it("round-trips every field, with money as exact integer cents", async () => {
     const { transactions } = createTestStore();
-    const saved = aTransaction({ id: "t1", amount: money(-1), balance: null, categoryId: null });
+    const saved = aTransaction({ id: "t1", amount: money(-1), balance: null, categoryId: null, categorySource: null });
 
     await transactions.saveAll([saved]);
 
@@ -35,12 +37,12 @@ describe("transaction repository", () => {
   it("never overwrites a category the user chose when the same row is saved again", async () => {
     const { transactions } = createTestStore();
     await transactions.saveAll([aTransaction({ id: "t1", categoryId: null })]);
-    await transactions.setCategory("t1", "takeaways");
+    await transactions.setCategory("t1", byUser("takeaways"));
 
     // A re-import categorises the same row as groceries.
     await transactions.saveAll([aTransaction({ id: "t1", categoryId: "groceries" })]);
 
-    expect((await transactions.findById("t1"))?.categoryId).toBe("takeaways");
+    expect(await transactions.findById("t1")).toMatchObject({ categoryId: "takeaways", categorySource: "user" });
   });
 
   it("a re-import that finds no category keeps the existing one", async () => {
@@ -80,8 +82,8 @@ describe("transaction repository", () => {
       aTransaction({ id: "c", date: "2026-11-03", categoryId: null }),
     ]);
 
-    const page = await transactions.listNewestFirst({ limit: 1, after: null, uncategorisedOnly: true });
-    const next = await transactions.listNewestFirst({ limit: 1, after: page.nextCursor, uncategorisedOnly: true });
+    const page = await transactions.listNewestFirst({ limit: 1, after: null, filter: { category: { kind: "needs-category" }, search: { kind: "none" } } });
+    const next = await transactions.listNewestFirst({ limit: 1, after: page.nextCursor, filter: { category: { kind: "needs-category" }, search: { kind: "none" } } });
 
     expect(page.items.map((t) => t.id)).toEqual(["c"]);
     expect(next.items.map((t) => t.id)).toEqual(["a"]);
@@ -150,18 +152,18 @@ describe("transaction repository", () => {
     const { transactions } = createTestStore();
     await transactions.saveAll([aTransaction({ id: "t1", categoryId: null })]);
 
-    await transactions.setCategory("t1", "takeaways");
+    await transactions.setCategory("t1", byUser("takeaways"));
     expect((await transactions.findById("t1"))?.categoryId).toBe("takeaways");
 
     await transactions.setCategory("t1", null);
-    expect((await transactions.findById("t1"))?.categoryId).toBeNull();
+    expect(await transactions.findById("t1")).toMatchObject({ categoryId: null, categorySource: null });
   });
 
   it("rejects a category that does not exist", async () => {
     const { transactions } = createTestStore();
     await transactions.saveAll([aTransaction({ id: "t1" })]);
 
-    await expect(transactions.setCategory("t1", "made-up")).rejects.toMatchObject({
+    await expect(transactions.setCategory("t1", byUser("made-up"))).rejects.toMatchObject({
       cause: { message: expect.stringMatching(/FOREIGN KEY/) as unknown },
     });
     expect((await transactions.findById("t1"))?.categoryId).toBe("groceries");
@@ -208,7 +210,7 @@ describe("transaction repository", () => {
 describe("transaction queries use the indexes", () => {
   async function plan(sql: string) {
     const driver = createNodeSqliteDriver();
-    const store = createStore(() => Promise.resolve(driver));
+    const store = createStore(() => Promise.resolve(driver), { merchants: firstWordMerchants });
     await store.transactions.count(); // opens and migrates
     const rows = await driver.query({ sql: `EXPLAIN QUERY PLAN ${sql}`, params: [] });
     return rows.map((row) => String(row["detail"])).join(" | ");
@@ -235,6 +237,11 @@ describe("transaction queries use the indexes", () => {
     expect(detail).not.toContain("TEMP B-TREE");
   });
 
+  it("finds one merchant's rows (Apply to all) from the merchant index", async () => {
+    const detail = await plan("SELECT count(*) FROM transactions WHERE merchant_key = 'kwikspar'");
+    expect(detail).toContain("transactions_merchant_key_idx");
+  });
+
   it("serves a category's history from the category index", async () => {
     const detail = await plan("SELECT * FROM transactions WHERE category_id = 'groceries' ORDER BY date DESC, id DESC LIMIT 51");
     expect(detail).toContain("transactions_category_date_idx");
@@ -252,12 +259,12 @@ describe("data on disk", () => {
   it("is still there after the app closes and opens the database again", async () => {
     directory = mkdtempSync(join(tmpdir(), "checkzy-db-"));
     const path = join(directory, "checkzy.db");
-    const before = createTestStore(path);
+    const before = createTestStore({ path });
     await before.transactions.saveAll([aTransaction({ id: "t1", categoryId: null })]);
-    await before.transactions.setCategory("t1", "takeaways");
+    await before.transactions.setCategory("t1", byUser("takeaways"));
     await before.settings.set("payday", "25");
 
-    const after = createTestStore(path);
+    const after = createTestStore({ path });
 
     expect((await after.transactions.findById("t1"))?.categoryId).toBe("takeaways");
     expect(await after.settings.get("payday")).toBe("25");

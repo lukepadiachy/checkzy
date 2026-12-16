@@ -1,5 +1,7 @@
+import type { DayTotal } from "../domain/day-groups";
 import type { Money } from "../domain/money";
-import type { CategoryId, IsoDate, Transaction } from "../domain/transaction";
+import type { TransactionFilter } from "../domain/transaction-filter";
+import type { Categorisation, CategoryId, IsoDate, Transaction } from "../domain/transaction";
 
 /** Position in the newest-first list: the last row of the previous page. */
 export interface TransactionCursor {
@@ -11,13 +13,15 @@ export interface TransactionPage {
   readonly items: readonly Transaction[];
   /** Pass as `after` to get the next page; null on the last page. */
   readonly nextCursor: TransactionCursor | null;
+  /** The full total of every day on this page, under the same filter (a day can span two pages). */
+  readonly dayTotals: readonly DayTotal[];
 }
 
 export interface TransactionListOptions {
   readonly limit: number;
   readonly after: TransactionCursor | null;
-  /** Only rows that still need a category ("Needs a category"). */
-  readonly uncategorisedOnly?: boolean;
+  /** Category chip and search; everything when left out. */
+  readonly filter?: TransactionFilter;
 }
 
 export interface CategoryTotal {
@@ -37,17 +41,23 @@ export interface PeriodSummary {
 }
 
 export interface TransactionRepository {
-  /** Upserts atomically; an existing row keeps its category and statement (a re-import never undoes the user's choice). */
+  /** Upserts atomically; an existing row keeps its category, its source and its statement (a re-import never undoes the user's choice). */
   saveAll(transactions: readonly Transaction[]): Promise<void>;
   /** Which of these ids are already stored. */
   findExistingIds(ids: readonly string[]): Promise<ReadonlySet<string>>;
   /** Transactions dated from `from` to `to`, both inclusive, oldest first. */
   listBetween(from: IsoDate, to: IsoDate): Promise<readonly Transaction[]>;
-  /** One page of the full history, newest first. `after: null` starts at the newest. */
+  /** One page of the history, newest first, filtered. `after: null` starts at the newest. */
   listNewestFirst(options: TransactionListOptions): Promise<TransactionPage>;
   findById(id: string): Promise<Transaction | null>;
-  /** Sets (or clears, with null) a transaction's category. Rejects an unknown category id. */
-  setCategory(id: string, categoryId: CategoryId | null): Promise<void>;
+  /** Sets (or clears, with null) a transaction's category and its source. Rejects an unknown category id. */
+  setCategory(id: string, categorisation: Categorisation | null): Promise<void>;
+  /** Sets the category of every transaction of one merchant (see `merchantKey`). Returns how many rows changed. */
+  setCategoryForMerchant(merchantKey: string, categorisation: Categorisation): Promise<number>;
+  /** How many transactions one merchant has. */
+  countForMerchant(merchantKey: string): Promise<number>;
+  /** How many transactions still need a category (the "Needs a category (N)" chip). */
+  countUncategorised(): Promise<number>;
   /** Money in, money out and per-category totals from `from` to `to`, both inclusive. */
   summarise(from: IsoDate, to: IsoDate): Promise<PeriodSummary>;
   count(): Promise<number>;

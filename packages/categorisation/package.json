@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Categoriser pipeline: fee rows, the South African merchant dictionary and Capitec's own labels (user rules, embedding and LLM steps come later).",
+  "description": "Categoriser pipeline: fee rows, the user's merchant rules, the South African merchant dictionary and Capitec's own labels (embedding and LLM steps come later).",
   "exports": {
     ".": "./src/index.ts"
   },

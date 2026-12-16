@@ -14,7 +14,20 @@ export type {
   StatementRow,
   StatementTotals,
 } from "./domain/statement-import";
-export type { CategoryId, IsoDate, RawTransaction, Transaction } from "./domain/transaction";
+export { CATEGORY_SOURCES, isCategorySource } from "./domain/transaction";
+export type { Categorisation, CategoryId, CategorySource, IsoDate, RawTransaction, Transaction } from "./domain/transaction";
+export { FEE_PART_PREFIX, merchantKey } from "./domain/merchant";
+export type { MerchantRule } from "./domain/merchant";
+export { ALL_TRANSACTIONS, matchesSearch, NO_SEARCH, parseTransactionSearch } from "./domain/transaction-filter";
+export type {
+  AmountSign,
+  CategoryFilter,
+  SearchableTransaction,
+  TransactionFilter,
+  TransactionSearch,
+} from "./domain/transaction-filter";
+export { groupByDay } from "./domain/day-groups";
+export type { DayTotal, TransactionListItem } from "./domain/day-groups";
 export { addDays, daysBetween, daysInMonth, isLeapYear, isoDate, localIsoDate, parseIsoDate, weekday } from "./domain/calendar";
 export type { CalendarDate, Weekday } from "./domain/calendar";
 export { easterSunday, isSaPublicHoliday, saPublicHolidays } from "./domain/sa-public-holidays";
@@ -49,6 +62,14 @@ export {
   transactionIds,
 } from "./use-cases/import-statement";
 export type { ImportStatementDeps } from "./use-cases/import-statement";
+export {
+  applyToMerchant,
+  changeCategory,
+  merchantRuleStatus,
+  stopApplyingToMerchant,
+  TransactionNotFoundError,
+} from "./use-cases/categorise-transaction";
+export type { CategoriseTransactionDeps, MerchantRuleStatus } from "./use-cases/categorise-transaction";
 export type * from "./ports";
 export { BANK_FEES_CATEGORY, feeCents, incomeCents, isFee, isIncome, isSpending, spentCents } from "./domain/money-flow";
 export { safeToSpend } from "./domain/safe-to-spend";

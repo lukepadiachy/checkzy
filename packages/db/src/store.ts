@@ -1,8 +1,17 @@
-import type { CategoryRepository, SettingsRepository, StatementRepository, TransactionRepository } from "@checkzy/core";
+import type {
+  CategoryRepository,
+  MerchantNormaliser,
+  MerchantRuleRepository,
+  SettingsRepository,
+  StatementRepository,
+  TransactionRepository,
+} from "@checkzy/core";
 import type { SqliteDriver } from "./driver";
+import { backfillMerchantKeys } from "./merchant-keys";
 import { migrate } from "./migrate";
 import { createDatabase, type CheckzyDatabase } from "./proxy";
 import { createCategoryRepository } from "./repositories/category-repository";
+import { createMerchantRuleRepository } from "./repositories/merchant-rule-repository";
 import { createSettingsRepository } from "./repositories/settings-repository";
 import { createStatementRepository } from "./repositories/statement-repository";
 import { createTransactionRepository } from "./repositories/transaction-repository";
@@ -13,11 +22,19 @@ export interface CheckzyStore {
   readonly categories: CategoryRepository;
   readonly statements: StatementRepository;
   readonly settings: SettingsRepository;
+  readonly merchantRules: MerchantRuleRepository;
 }
 
 export interface StoreOptions {
+  /** Works out each row's merchant key on save (search, rules); must be the normaliser the app's use cases use. */
+  readonly merchants: MerchantNormaliser;
   /** Called once the database is open and migrated, with how long that took (dev timing). */
-  readonly onReady?: (details: { readonly openMs: number; readonly applied: readonly string[] }) => void;
+  readonly onReady?: (details: {
+    readonly openMs: number;
+    readonly applied: readonly string[];
+    /** Rows given a merchant key on this open (only after migration 0003). */
+    readonly merchantKeysFilled: number;
+  }) => void;
   readonly now?: () => number;
 }
 
@@ -26,7 +43,7 @@ export interface StoreOptions {
  * The app renders immediately and each screen shows its own loading state. If opening
  * fails, the error reaches the caller and the next call tries again.
  */
-export function createStore(openDriver: () => Promise<SqliteDriver>, options: StoreOptions = {}): CheckzyStore {
+export function createStore(openDriver: () => Promise<SqliteDriver>, options: StoreOptions): CheckzyStore {
   const now = options.now ?? (() => performance.now());
   let opening: Promise<CheckzyDatabase> | null = null;
 
@@ -34,7 +51,8 @@ export function createStore(openDriver: () => Promise<SqliteDriver>, options: St
     const started = now();
     const driver = await openDriver();
     const applied = await migrate(driver);
-    options.onReady?.({ openMs: now() - started, applied });
+    const merchantKeysFilled = await backfillMerchantKeys(driver, options.merchants);
+    options.onReady?.({ openMs: now() - started, applied, merchantKeysFilled });
     return createDatabase(driver);
   }
 
@@ -47,9 +65,10 @@ export function createStore(openDriver: () => Promise<SqliteDriver>, options: St
   }
 
   return {
-    transactions: createTransactionRepository(getDb),
+    transactions: createTransactionRepository(getDb, options.merchants),
     categories: createCategoryRepository(getDb),
-    statements: createStatementRepository(getDb),
+    statements: createStatementRepository(getDb, options.merchants),
     settings: createSettingsRepository(getDb),
+    merchantRules: createMerchantRuleRepository(getDb),
   };
 }

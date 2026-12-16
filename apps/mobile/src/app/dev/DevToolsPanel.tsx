@@ -6,7 +6,14 @@ import { useAppSettings } from "../app-settings";
 import { useContainer } from "../container-context";
 import { perfEntries } from "../perf-log";
 import { formatTiming, runQueryTimings, type QueryTiming } from "./query-timings";
-import { DEV_SETTING_KEYS, loadFiveYearHistory, loadHomeSample, loadReadableSample } from "./seed";
+import {
+  DEV_SETTING_KEYS,
+  loadFiveYearHistory,
+  loadHomeSample,
+  loadLongList,
+  loadReadableSample,
+  loadTransactionsSample,
+} from "./seed";
 
 const LOG_PREFIX = "[checkzy-perf]";
 
@@ -84,6 +91,18 @@ export function DevToolsPanel() {
       return `Loaded ${count} Home sample rows${overBudget ? " (over budget)" : ""}`;
     });
 
+  const loadTransactions = () =>
+    act("Load Transactions sample", async () => {
+      const count = await loadTransactionsSample(container, container.clock);
+      return `Loaded ${count} Transactions sample rows`;
+    });
+
+  const loadFiveThousand = () =>
+    act("Load 5 000 rows", async () => {
+      const count = await loadLongList(container, container.clock);
+      return `Loaded ${count} rows`;
+    });
+
   const timeQueries = () =>
     act("Time queries", async () => {
       const results = await runQueryTimings(container.transactions, container.clock.now());
@@ -125,6 +144,12 @@ export function DevToolsPanel() {
       </Button>
       <Button variant="secondary" disabled={busy !== null} onClick={() => void loadHome(true)}>
         Load Home sample (over budget)
+      </Button>
+      <Button variant="secondary" disabled={busy !== null} onClick={() => void loadTransactions()}>
+        Load Transactions sample
+      </Button>
+      <Button variant="secondary" disabled={busy !== null} onClick={() => void loadFiveThousand()}>
+        Load 5,000 rows
       </Button>
       <Button variant="secondary" disabled={busy !== null} onClick={() => void timeQueries()}>
         Time queries

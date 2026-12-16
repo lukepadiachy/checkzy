@@ -16,6 +16,8 @@ export { PageDots } from "./components/PageDots";
 export { ProgressSteps } from "./components/ProgressSteps";
 export type { Step, StepStatus } from "./components/ProgressSteps";
 export { ScreenHeader } from "./components/ScreenHeader";
+export { SearchField } from "./components/SearchField";
+export { Switch } from "./components/Switch";
 export { cn } from "./cn";
 export { formatCycleRange, formatDateRange, formatDayMonth } from "./format/format-cycle";
 export { formatRand, formatWholeRand } from "./format/format-rand";

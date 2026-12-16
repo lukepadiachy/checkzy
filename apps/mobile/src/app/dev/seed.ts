@@ -8,13 +8,14 @@ import {
 } from "@checkzy/core";
 import { homeSampleTransactions } from "./home-sample";
 import { generateHistory, readableSampleTransactions } from "./sample-data";
+import { longListTransactions, transactionsSampleTransactions } from "./transactions-sample";
 
 export type SeedTarget = { readonly transactions: TransactionRepository; readonly settings: SettingsRepository };
 
 /** Settings the developer tools write, so a restart shows the settings table survives too. */
 export const DEV_SETTING_KEYS = { dataset: "dev.sampleData", seededAt: "dev.seededAt" } as const;
 
-export type Dataset = "readable" | "history-5y" | "home" | "home-over-budget";
+export type Dataset = "readable" | "history-5y" | "home" | "home-over-budget" | "transactions" | "long-list-5k";
 
 /** Rows per saveAll call: keeps each bridge message a few hundred KB. */
 export const SEED_BATCH_SIZE = 5_000;
@@ -54,4 +55,14 @@ export function loadFiveYearHistory(
 export function loadHomeSample(target: SeedTarget, clock: Clock, rule: PaydayRule, overBudget = false): Promise<number> {
   const rows = homeSampleTransactions({ rule, today: localIsoDate(clock.now()), overBudget });
   return replaceAll(target, rows, overBudget ? "home-over-budget" : "home", clock);
+}
+
+/** Replaces every transaction with the CHE-8 rows (seven Kwikspar purchases, three to categorise). */
+export function loadTransactionsSample(target: SeedTarget, clock: Clock): Promise<number> {
+  return replaceAll(target, transactionsSampleTransactions(clock.now()), "transactions", clock);
+}
+
+/** Replaces every transaction with exactly 5 000 synthetic rows (the long-list scroll check). */
+export function loadLongList(target: SeedTarget, clock: Clock): Promise<number> {
+  return replaceAll(target, longListTransactions(clock.now()), "long-list-5k", clock);
 }

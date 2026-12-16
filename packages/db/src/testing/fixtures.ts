@@ -7,6 +7,7 @@ export function aTransaction(overrides: Partial<Transaction> & Pick<Transaction,
     amount: money(-34260),
     balance: money(1_000_000),
     categoryId: "groceries",
+    categorySource: "rule",
     statementId: null,
     ...overrides,
   };

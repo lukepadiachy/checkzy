@@ -1,4 +1,4 @@
-import type { Statement, StatementRepository } from "@checkzy/core";
+import type { MerchantNormaliser, Statement, StatementRepository } from "@checkzy/core";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { CheckzyDatabase } from "../proxy";
 import { statements } from "../schema";
@@ -22,7 +22,10 @@ function upsertStatement(db: CheckzyDatabase, statement: Statement) {
     });
 }
 
-export function createStatementRepository(getDb: () => Promise<CheckzyDatabase>): StatementRepository {
+export function createStatementRepository(
+  getDb: () => Promise<CheckzyDatabase>,
+  merchants: MerchantNormaliser,
+): StatementRepository {
   return {
     async save(statement) {
       const db = await getDb();
@@ -60,7 +63,7 @@ export function createStatementRepository(getDb: () => Promise<CheckzyDatabase>)
     async saveImport(statement, items) {
       const db = await getDb();
       // One plugin transaction: the statement and all of its rows, or none of them.
-      await db.batch([upsertStatement(db, statement), ...upsertTransactions(db, items)]);
+      await db.batch([upsertStatement(db, statement), ...upsertTransactions(db, items, merchants)]);
     },
   };
 }

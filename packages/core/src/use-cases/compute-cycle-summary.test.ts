@@ -4,25 +4,16 @@ import { tx } from "../domain/testing";
 import type { Transaction } from "../domain/transaction";
 import type { MerchantNormaliser } from "../ports/merchant-normaliser";
 import type { RecurringSummary, RecurringSummarySource } from "../ports/recurring-summary-source";
-import type { TransactionRepository } from "../ports/transaction-repository";
 import { computeCycleSummary, type ComputeCycleSummaryDeps } from "./compute-cycle-summary";
 
 /* Everything here is invented test data. */
 
 const onThe25th = dayOfMonthRule(25);
 
-function fakeRepository(rows: readonly Transaction[]): TransactionRepository {
-  const unused = () => Promise.reject(new Error("not used by ComputeCycleSummary"));
+function fakeRepository(rows: readonly Transaction[]): ComputeCycleSummaryDeps["transactions"] {
   return {
     count: () => Promise.resolve(rows.length),
     listBetween: (from, to) => Promise.resolve(rows.filter((row) => row.date >= from && row.date <= to)),
-    saveAll: unused,
-    findExistingIds: unused,
-    listNewestFirst: unused,
-    findById: unused,
-    setCategory: unused,
-    summarise: unused,
-    deleteAll: unused,
   };
 }
 
