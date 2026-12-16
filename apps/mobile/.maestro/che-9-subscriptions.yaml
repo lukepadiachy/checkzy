@@ -1,0 +1,61 @@
+# CHE-9 main journey with a SYNTHETIC statement: onboarding -> import the 3-month fake -> 07's debit-order card ->
+# See them -> 14 Subscriptions -> 15 detail -> Mark as cancelled (total drops) -> Restore -> reminder on (permission).
+#   adb -s emulator-5554 push packages/statement-parsers/fixtures/capitec-3-month.fake.pdf /sdcard/Download/
+#   maestro --device emulator-5554 test apps/mobile/.maestro/che-9-subscriptions.yaml
+appId: za.co.checkzy.app
+---
+- launchApp:
+    clearState: true
+    # Maestro grants every permission by default; leave notifications unasked so the real prompt shows.
+    permissions:
+      notifications: unset
+- tapOn: "Get started"
+- tapOn: "Sounds good"
+- tapOn: "Continue"
+- tapOn: "Skip for now"
+- tapOn: "Import statement"
+- tapOn: "Browse files"
+- tapOn: "capitec-3-month.fake.pdf"
+- extendedWaitUntil:
+    visible: "Sharp, all imported."
+    timeout: 20000
+- assertVisible: "We found 5 debit orders and subscriptions"
+- assertVisible: "R7 748.00/month"
+- tapOn: "See them"
+# 14 Subscriptions: totals and the quiet list.
+- extendedWaitUntil:
+    visible: "R7 748.00"
+    timeout: 10000
+- assertVisible: "R92 976.00 a year · 5 active"
+- assertVisible: "Active · 5"
+# 15 detail.
+- tapOn: "Sampleflix.*"
+- assertVisible: "Why we think it's recurring"
+- assertVisible: "Marked as a recurring card payment on your statement"
+- scrollUntilVisible:
+    element: "Mark as cancelled"
+- tapOn: "Mark as cancelled"
+- assertVisible: "Restore to active"
+- tapOn: "Subscriptions"
+# Cancelled: out of the totals, into "Cancelled or ignored".
+- extendedWaitUntil:
+    visible: "R7 549.00"
+    timeout: 10000
+- assertVisible: "R90 588.00 a year · 4 active"
+- scrollUntilVisible:
+    element: "Cancelled or ignored · 1"
+- tapOn: "Sampleflix.*Cancelled.*"
+- scrollUntilVisible:
+    element: "Restore to active"
+- tapOn: "Restore to active"
+- assertVisible: "Mark as cancelled"
+# Reminder: Android 13+ asks for notification permission only now.
+- scrollUntilVisible:
+    element: "Remind me 2 days before the next charge"
+- tapOn: "Remind me 2 days before the next charge"
+- tapOn: "Allow"
+- assertVisible: "You'll get a notification on 1 Jan, on your phone only."
+- tapOn: "Subscriptions"
+- extendedWaitUntil:
+    visible: "R7 748.00"
+    timeout: 10000

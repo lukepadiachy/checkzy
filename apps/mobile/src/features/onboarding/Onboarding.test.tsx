@@ -152,6 +152,7 @@ describe("Back goes to the previous onboarding step", () => {
         const previous = previousOnboardingStep(router.state.location.pathname);
         if (previous !== null) void router.navigate({ to: previous, replace: true });
       },
+      goTo: vi.fn(),
       goHome: vi.fn(),
       exitApp: vi.fn(),
     };
