@@ -10,6 +10,7 @@ describe("bundled migrations", () => {
     expect(loadBundledMigrations().map((migration) => migration.tag)).toEqual([
       "0000_initial_schema",
       "0001_seed_categories",
+      "0002_statement_import_fields",
     ]);
   });
 
@@ -27,7 +28,7 @@ describe("migrate", () => {
 
     const applied = await migrate(driver);
 
-    expect(applied).toEqual(["0000_initial_schema", "0001_seed_categories"]);
+    expect(applied).toEqual(["0000_initial_schema", "0001_seed_categories", "0002_statement_import_fields"]);
     const tables = await driver.query({ sql: "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name", params: [] });
     expect(names(tables)).toEqual([MIGRATIONS_TABLE, "categories", "settings", "statements", "transactions"]);
     const indexes = await driver.query({
@@ -35,6 +36,8 @@ describe("migrate", () => {
       params: [],
     });
     expect(names(indexes)).toEqual([
+      "statements_account_period_idx",
+      "statements_file_sha256_idx",
       "statements_period_end_idx",
       "transactions_category_date_idx",
       "transactions_date_id_idx",
@@ -57,10 +60,10 @@ describe("migrate", () => {
     await driver.run({ sql: "INSERT INTO settings (key, value) VALUES ('payday', '25')", params: [] });
     const update = [
       ...loadBundledMigrations(),
-      { tag: "0002_future_column", statements: ["ALTER TABLE settings ADD COLUMN note text"] },
+      { tag: "0099_future_column", statements: ["ALTER TABLE settings ADD COLUMN note text"] },
     ];
 
-    expect(await migrate(driver, update)).toEqual(["0002_future_column"]);
+    expect(await migrate(driver, update)).toEqual(["0099_future_column"]);
 
     const [row] = await driver.query({ sql: "SELECT value, note FROM settings WHERE key = 'payday'", params: [] });
     expect(row).toEqual({ value: "25", note: null });

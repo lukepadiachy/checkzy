@@ -2,15 +2,19 @@ export type { CategoryRepository } from "./category-repository";
 export type { Categoriser } from "./categoriser";
 export type { Clock } from "./clock";
 export type { EmbeddingService } from "./embedding-service";
+export type { Hasher } from "./hasher";
 export type { LlmService } from "./llm-service";
+export type { PdfTextExtractor, PdfTextOptions } from "./pdf-text-extractor";
 export type { SettingsRepository } from "./settings-repository";
-export type { PickedStatementFile, StatementImporter } from "./statement-importer";
+export type { SharedStatement, SharedStatementSource } from "./shared-statements";
+export type { ImportRequest, PickedStatementFile, StatementImporter } from "./statement-importer";
 export type { PositionedText, StatementPage, StatementParser } from "./statement-parser";
 export type { StatementRepository } from "./statement-repository";
 export type {
   CategoryTotal,
   PeriodSummary,
   TransactionCursor,
+  TransactionListOptions,
   TransactionPage,
   TransactionRepository,
 } from "./transaction-repository";

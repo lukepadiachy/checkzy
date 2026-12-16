@@ -23,8 +23,17 @@ export const statements = sqliteTable(
     periodStart: text("period_start").notNull(),
     periodEnd: text("period_end").notNull(),
     importedAt: text("imported_at").notNull(),
+    /** SHA-256 of bank id + account number: finds "same account, same period" without storing the number. */
+    accountRef: text("account_ref"),
+    /** SHA-256 of the PDF: the same file imported twice. */
+    fileSha256: text("file_sha256"),
+    transactionCount: integer("transaction_count").notNull().default(0),
   },
-  (table) => [index("statements_period_end_idx").on(table.periodEnd)],
+  (table) => [
+    index("statements_period_end_idx").on(table.periodEnd),
+    index("statements_file_sha256_idx").on(table.fileSha256),
+    index("statements_account_period_idx").on(table.bankId, table.accountRef, table.periodStart, table.periodEnd),
+  ],
 );
 
 export const transactions = sqliteTable(

@@ -32,6 +32,62 @@ describe("transaction repository", () => {
     expect(await transactions.count()).toBe(1);
   });
 
+  it("never overwrites a category the user chose when the same row is saved again", async () => {
+    const { transactions } = createTestStore();
+    await transactions.saveAll([aTransaction({ id: "t1", categoryId: null })]);
+    await transactions.setCategory("t1", "takeaways");
+
+    // A re-import categorises the same row as groceries.
+    await transactions.saveAll([aTransaction({ id: "t1", categoryId: "groceries" })]);
+
+    expect((await transactions.findById("t1"))?.categoryId).toBe("takeaways");
+  });
+
+  it("a re-import that finds no category keeps the existing one", async () => {
+    const { transactions } = createTestStore();
+    await transactions.saveAll([aTransaction({ id: "t1", categoryId: "groceries" })]);
+
+    await transactions.saveAll([aTransaction({ id: "t1", categoryId: null })]);
+
+    expect((await transactions.findById("t1"))?.categoryId).toBe("groceries");
+  });
+
+  it("a re-import fills in a category the row did not have yet", async () => {
+    const { transactions } = createTestStore();
+    await transactions.saveAll([aTransaction({ id: "t1", categoryId: null })]);
+
+    await transactions.saveAll([aTransaction({ id: "t1", categoryId: "groceries" })]);
+
+    expect((await transactions.findById("t1"))?.categoryId).toBe("groceries");
+  });
+
+  it("finds which ids are already stored, across more ids than one lookup holds", async () => {
+    const { transactions } = createTestStore();
+    await transactions.saveAll([aTransaction({ id: "t1" }), aTransaction({ id: "t700" })]);
+    const ids = Array.from({ length: 1200 }, (_, index) => `t${index}`);
+
+    const found = await transactions.findExistingIds(ids);
+
+    expect([...found].sort()).toEqual(["t1", "t700"]);
+    expect(await transactions.findExistingIds([])).toEqual(new Set());
+  });
+
+  it("lists only the rows that need a category", async () => {
+    const { transactions } = createTestStore();
+    await transactions.saveAll([
+      aTransaction({ id: "a", date: "2026-11-01", categoryId: null }),
+      aTransaction({ id: "b", date: "2026-11-02", categoryId: "groceries" }),
+      aTransaction({ id: "c", date: "2026-11-03", categoryId: null }),
+    ]);
+
+    const page = await transactions.listNewestFirst({ limit: 1, after: null, uncategorisedOnly: true });
+    const next = await transactions.listNewestFirst({ limit: 1, after: page.nextCursor, uncategorisedOnly: true });
+
+    expect(page.items.map((t) => t.id)).toEqual(["c"]);
+    expect(next.items.map((t) => t.id)).toEqual(["a"]);
+    expect(next.nextCursor).toBeNull();
+  });
+
   it("saves nothing if any row in the batch is invalid", async () => {
     const { transactions } = createTestStore();
     const rows = Array.from({ length: 450 }, (_, index) => aTransaction({ id: `t${index}` }));
@@ -171,6 +227,12 @@ describe("transaction queries use the indexes", () => {
       "SELECT category_id, sum(amount_cents) FROM transactions WHERE date >= '2026-11-01' AND date <= '2026-11-30' GROUP BY category_id",
     );
     expect(detail).toContain("transactions_date_id_idx");
+  });
+
+  it("serves the Needs a category list from the category index, with no sort step", async () => {
+    const detail = await plan("SELECT * FROM transactions WHERE category_id IS NULL ORDER BY date DESC, id DESC LIMIT 51");
+    expect(detail).toContain("transactions_category_date_idx");
+    expect(detail).not.toContain("TEMP B-TREE");
   });
 
   it("serves a category's history from the category index", async () => {

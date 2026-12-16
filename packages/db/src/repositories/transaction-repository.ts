@@ -8,7 +8,7 @@ import {
   type TransactionPage,
   type TransactionRepository,
 } from "@checkzy/core";
-import { and, asc, count, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { CheckzyDatabase } from "../proxy";
 import { transactions } from "../schema";
 
@@ -16,6 +16,9 @@ type TransactionRow = typeof transactions.$inferSelect;
 
 /** Rows per INSERT: 7 parameters each keeps a statement far below SQLite's variable limit. */
 export const INSERT_CHUNK_SIZE = 200;
+
+/** Ids per `IN (...)` lookup, for the same reason. */
+const LOOKUP_CHUNK_SIZE = 500;
 
 function toTransaction(row: TransactionRow): Transaction {
   return {
@@ -47,29 +50,45 @@ function chunk<T>(items: readonly T[], size: number): T[][] {
   return chunks;
 }
 
+/** Upsert batches; `coalesce` keeps an existing row's category and statement, so re-imports never undo the user's choice. */
+export function upsertTransactions(db: CheckzyDatabase, items: readonly Transaction[]) {
+  return chunk(items.map(toRow), INSERT_CHUNK_SIZE).map((rows) =>
+    db
+      .insert(transactions)
+      .values(rows)
+      .onConflictDoUpdate({
+        target: transactions.id,
+        set: {
+          statementId: sql`coalesce(${transactions.statementId}, excluded.statement_id)`,
+          date: sql`excluded.date`,
+          description: sql`excluded.description`,
+          amountCents: sql`excluded.amount_cents`,
+          balanceCents: sql`excluded.balance_cents`,
+          categoryId: sql`coalesce(${transactions.categoryId}, excluded.category_id)`,
+        },
+      }),
+  );
+}
+
 export function createTransactionRepository(getDb: () => Promise<CheckzyDatabase>): TransactionRepository {
   return {
     async saveAll(items) {
       if (items.length === 0) return;
       const db = await getDb();
-      const [first, ...rest] = chunk(items.map(toRow), INSERT_CHUNK_SIZE).map((rows) =>
-        db
-          .insert(transactions)
-          .values(rows)
-          .onConflictDoUpdate({
-            target: transactions.id,
-            set: {
-              statementId: sql`excluded.statement_id`,
-              date: sql`excluded.date`,
-              description: sql`excluded.description`,
-              amountCents: sql`excluded.amount_cents`,
-              balanceCents: sql`excluded.balance_cents`,
-              categoryId: sql`excluded.category_id`,
-            },
-          }),
-      );
+      const [first, ...rest] = upsertTransactions(db, items);
       if (first === undefined) return;
       await db.batch([first, ...rest]);
+    },
+
+    async findExistingIds(ids) {
+      if (ids.length === 0) return new Set();
+      const db = await getDb();
+      const found = new Set<string>();
+      for (const part of chunk(ids, LOOKUP_CHUNK_SIZE)) {
+        const rows = await db.select({ id: transactions.id }).from(transactions).where(inArray(transactions.id, part));
+        for (const { id } of rows) found.add(id);
+      }
+      return found;
     },
 
     async listBetween(from, to) {
@@ -82,14 +101,19 @@ export function createTransactionRepository(getDb: () => Promise<CheckzyDatabase
       return rows.map(toTransaction);
     },
 
-    async listNewestFirst({ limit, after }): Promise<TransactionPage> {
+    async listNewestFirst({ limit, after, uncategorisedOnly = false }): Promise<TransactionPage> {
       if (!Number.isInteger(limit) || limit < 1) throw new RangeError(`limit must be a positive integer, got ${limit}`);
       const db = await getDb();
       // Keyset paging on the (date, id) index: constant cost however deep the page is.
       const rows = await db
         .select()
         .from(transactions)
-        .where(after === null ? undefined : sql`(${transactions.date}, ${transactions.id}) < (${after.date}, ${after.id})`)
+        .where(
+          and(
+            after === null ? undefined : sql`(${transactions.date}, ${transactions.id}) < (${after.date}, ${after.id})`,
+            uncategorisedOnly ? isNull(transactions.categoryId) : undefined,
+          ),
+        )
         .orderBy(desc(transactions.date), desc(transactions.id))
         .limit(limit + 1);
       const items = rows.slice(0, limit).map(toTransaction);
