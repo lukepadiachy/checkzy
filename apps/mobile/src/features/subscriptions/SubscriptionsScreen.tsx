@@ -105,8 +105,9 @@ function Rows({ items }: { items: readonly Subscription[] }) {
 }
 
 function SubscriptionRow({ item }: { item: Subscription }) {
-  const chip = labelChip(item);
   const inactive = item.status !== "active";
+  // Labels are for things to act on; a cancelled or ignored row has been dealt with.
+  const chip = inactive ? null : labelChip(item);
   return (
     <ListRow
       asChild

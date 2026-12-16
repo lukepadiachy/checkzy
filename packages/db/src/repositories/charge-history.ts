@@ -1,11 +1,10 @@
-import { BANK_FEES_CATEGORY, money, type ChargeHistory } from "@checkzy/core";
+import { money, NOT_RECURRING_CATEGORIES, type ChargeHistory } from "@checkzy/core";
 import { and, asc, gte, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { NO_MERCHANT_KEY } from "../merchant-keys";
 import type { CheckzyDatabase } from "../proxy";
 import { transactions } from "../schema";
 
-/** Categories that repeat but are never subscriptions: bank fees and money to the user's own accounts or people. */
-const NOT_RECURRING = [BANK_FEES_CATEGORY, "transfers"];
+const NOT_RECURRING = [...NOT_RECURRING_CATEGORIES];
 
 export function createChargeHistory(getDb: () => Promise<CheckzyDatabase>): ChargeHistory {
   return {
@@ -26,6 +25,7 @@ export function createChargeHistory(getDb: () => Promise<CheckzyDatabase>): Char
             gte(transactions.date, from),
             lt(transactions.amountCents, 0),
             ne(transactions.merchantKey, NO_MERCHANT_KEY),
+          // Core's canRecur also drops cash withdrawals by description; the categories are filtered here to read less.
             or(isNull(transactions.categoryId), notInArray(transactions.categoryId, NOT_RECURRING)),
           ),
         )

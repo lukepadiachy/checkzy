@@ -1,8 +1,7 @@
 import { addDays, localIsoDate } from "../domain/calendar";
 import { merchantKey } from "../domain/merchant";
-import { BANK_FEES_CATEGORY } from "../domain/money-flow";
 import { cycleFor, DEFAULT_PAYDAY_RULE, type PaydayRule } from "../domain/payday";
-import { detectRecurring, type Charge, type RecurringSeries } from "../domain/recurring";
+import { canRecur, detectRecurring, type Charge, type RecurringSeries } from "../domain/recurring";
 import {
   DEFAULT_SUBSCRIPTION_STATE,
   subscriptionOverview,
@@ -23,9 +22,6 @@ import { loadAppSettings, serializePaydayRule } from "./app-settings";
 
 /** How far back detection looks: two years and a bit, so a yearly charge is seen twice. */
 export const LOOKBACK_DAYS = 800;
-
-/** Not subscriptions even when they repeat: money between the user's own accounts and to people. */
-const NOT_RECURRING_CATEGORIES: ReadonlySet<string> = new Set([BANK_FEES_CATEGORY, "transfers"]);
 
 export interface SubscriptionHunterDeps {
   readonly history: ChargeHistory;
@@ -58,8 +54,7 @@ interface Detection {
 
 /** Turns a transaction into a charge detection can use, or null for money in, fees and transfers. */
 export function toCharge(transaction: Transaction, merchants: MerchantNormaliser): Charge | null {
-  if (transaction.amount.cents >= 0) return null;
-  if (transaction.categoryId !== null && NOT_RECURRING_CATEGORIES.has(transaction.categoryId)) return null;
+  if (!canRecur(transaction)) return null;
   const key = merchantKey(transaction.description, merchants);
   if (key === null) return null;
   return {

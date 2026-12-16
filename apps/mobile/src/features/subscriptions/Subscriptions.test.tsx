@@ -273,7 +273,7 @@ describe("reminder notification", () => {
     expect(router.state.location.pathname).toBe("/subscriptions/dstv");
     await user.click(screen.getByRole("button", { name: "Subscriptions" }));
     await waitFor(() => {
-      expect(router.state.location.pathname).not.toBe("/subscriptions/dstv");
+      expect(router.state.location.pathname).toBe("/subscriptions");
     });
   });
 

@@ -14,7 +14,8 @@ export function ReminderIntake() {
     let active = true;
     void reminders
       .listenForOpens((id) => {
-        void navigate({ to: "/subscriptions/$id", params: { id } });
+        // The list first, then the detail on top, so back (and the "Subscriptions" button) lands on the list.
+        void navigate({ to: "/subscriptions" }).then(() => navigate({ to: "/subscriptions/$id", params: { id } }));
       })
       .then((unsubscribe) => {
         if (active) stop = unsubscribe;

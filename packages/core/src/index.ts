@@ -83,11 +83,13 @@ export type { ComputeCycleSummaryDeps, CycleFees, CycleSummary, HomeSummary } fr
 export { isWorkingDay, workingDayOnOrAfter, workingDayOnOrBefore } from "./domain/working-days";
 export {
   CADENCES,
+  canRecur,
   CHECK_IT_MONTHS,
   DISCRETIONARY_CATEGORIES,
   detectRecurring,
   expectedDate,
   nextChargeOnOrAfter,
+  NOT_RECURRING_CATEGORIES,
   recurringMarker,
 } from "./domain/recurring";
 export type {

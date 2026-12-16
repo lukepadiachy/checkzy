@@ -136,6 +136,21 @@ describe("DetectRecurring: one-off purchases", () => {
     expect(found.occurrences.map((item) => item.amountCents)).toEqual(Array(6).fill(3_900));
   });
 
+  it("monthly cash withdrawals and savings round-ups are the user's own money, not subscriptions", () => {
+    const cash = monthlyDates(25, JUL_TO_DEC, 2026, false)
+      .filter((date) => date <= TODAY)
+      .map((date) => charge(date, 50_000, "sample atm", "Cash Withdrawal: Sample ATM (Card 0000)", "other"));
+    const roundUp = monthlyDates(1, JUL_TO_DEC).map((date) => charge(date, 4_500, "live better round-up transfer", "Live Better Round-up Transfer", "savings"));
+    expect(detectRecurring([...cash, ...roundUp], OPTIONS)).toEqual([]);
+  });
+
+  it("an unmarked charge whose price changes every time is not a subscription", () => {
+    const fuel = monthlyDates(9, [9, 10, 11], 2026, false).map((date, index) =>
+      charge(date, [45_000, 61_000, 52_000][index] ?? 0, "sunny fuel stop", "Card Purchase: Sunny Fuel Stop (Card 0000)", "transport-fuel"),
+    );
+    expect(detectRecurring(fuel, OPTIONS)).toEqual([]);
+  });
+
   it("two unmarked charges are not enough", () => {
     const rows = monthlyDates(18, [10, 11], 2026, false).map((date) => charge(date, 19_900, "netflix", "Card Purchase: Netflix.Com (Card 0000)"));
     expect(detectRecurring(rows, OPTIONS)).toEqual([]);

@@ -105,7 +105,7 @@ export const PRICE_CHANGE_LIMIT = 0.5;
 export const STABLE_SHARE = 0.02;
 export const STABLE_MIN_CENTS = 100;
 export const MIN_SHARE = 0.5;
-export const MAX_UNMARKED_PRICE_CHANGES = 2;
+export const MAX_UNMARKED_PRICE_CHANGES = 1;
 export const CHECK_IT_MONTHS = 6;
 /** Spending people forget about; essentials (rent, insurance, phone, gym fees as health) are left alone. */
 export const DISCRETIONARY_CATEGORIES: ReadonlySet<CategoryId> = new Set(["subscriptions", "entertainment"]);
@@ -117,6 +117,18 @@ const GRACE_DAYS: Readonly<Record<Cadence, number>> = { weekly: 2, monthly: 7, y
 const MISSES_BEFORE_LAPSED: Readonly<Record<Cadence, number>> = { weekly: 1, monthly: 1, yearly: 0 };
 
 const DEBIT_ORDER_PREFIXES = ["debit order", "dbt order", "do:"];
+/** Repeats, but is the user's own cash or savings, never a subscription. */
+const NEVER_RECURRING_PREFIXES = ["cash withdrawal", "atm withdrawal", "cash send"];
+/** Categories that repeat but are never subscriptions: fees, and money moved to the user's own accounts or to people. */
+export const NOT_RECURRING_CATEGORIES: ReadonlySet<CategoryId> = new Set(["bank-fees", "transfers", "savings"]);
+
+/** Whether detection may look at this charge at all. */
+export function canRecur(charge: Pick<Charge, "description" | "categoryId" | "amount">): boolean {
+  if (charge.amount.cents >= 0) return false;
+  if (charge.categoryId !== null && NOT_RECURRING_CATEGORIES.has(charge.categoryId)) return false;
+  const text = charge.description.trim().toLocaleLowerCase("en-ZA");
+  return !NEVER_RECURRING_PREFIXES.some((prefix) => text.startsWith(prefix));
+}
 const RECURRING_CARD_PREFIXES = ["recurring card purchase", "recurring card"];
 
 /** The statement's own "this repeats" label on a row, if any. */
@@ -485,7 +497,7 @@ function toSeries(
 
 /** DetectRecurring over a money-out history (any order). At most one series per merchant, sorted by merchant key. */
 export function detectRecurring(charges: readonly Charge[], options: DetectOptions): RecurringSeries[] {
-  const outgoing = charges.filter((charge) => charge.amount.cents < 0 && charge.merchantKey !== "");
+  const outgoing = charges.filter((charge) => charge.merchantKey !== "" && canRecur(charge));
   if (outgoing.length === 0) return [];
   const dates = outgoing.map((charge) => charge.date).sort();
   const facts: HistoryFacts = { historyStart: present(dates[0]), asOf: present(dates[dates.length - 1]) };
