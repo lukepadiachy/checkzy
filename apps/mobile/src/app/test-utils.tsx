@@ -1,4 +1,5 @@
 import {
+  StatementImportError,
   completeOnboarding,
   DEFAULT_PAYDAY_RULE,
   type Clock,
@@ -6,10 +7,12 @@ import {
   type PdfTextExtractor,
   type SharedStatement,
   type SharedStatementSource,
+  type StatementPage,
 } from "@checkzy/core";
 import { createTestStore } from "@checkzy/db/testing";
 import { extractPages } from "@checkzy/statement-parsers";
 import { openPdfInNode, readFixture } from "@checkzy/statement-parsers/testing";
+import { createHash } from "node:crypto";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
@@ -23,10 +26,37 @@ import { createAppRouter } from "./router";
 export const TEST_TODAY = new Date(2024, 11, 11, 12);
 export const testClock: Clock = { now: () => TEST_TODAY };
 
-/** pdfjs in Node: the same extraction as the phone's worker, on the same thread. */
+/** Pages already read per PDF (by content hash), so each fixture goes through pdfjs once per test file. */
+const readPages = new Map<string, readonly StatementPage[]>();
+
+/**
+ * pdfjs in Node: the same extraction as the phone's worker, on the same thread. A PDF it has
+ * read before replays its pages (with the same per-page progress) instead of parsing again,
+ * which keeps screen tests fast on a busy CI runner. Password attempts always use pdfjs.
+ */
 export const nodePdfTextExtractor: PdfTextExtractor = {
-  extract: (bytes, options) => extractPages(openPdfInNode, bytes, options),
+  async extract(bytes, options) {
+    if (options?.password !== undefined) return extractPages(openPdfInNode, bytes, options);
+    // Hashed before pdfjs reads it: pdfjs detaches the buffer.
+    const key = createHash("sha256").update(bytes).digest("hex");
+    const known = readPages.get(key);
+    if (known === undefined) {
+      const pages = await extractPages(openPdfInNode, bytes, options);
+      readPages.set(key, pages);
+      return pages;
+    }
+    for (let page = 1; page <= known.length; page += 1) {
+      if (options?.signal?.aborted === true) throw new StatementImportError("cancelled", "The import was cancelled.");
+      options?.onPage?.(page, known.length);
+    }
+    return known;
+  },
 };
+
+/** Reads fixtures through pdfjs ahead of the tests (a `beforeAll`), so no test pays pdfjs's cold start. */
+export async function preloadFixturePages(names: readonly string[]): Promise<void> {
+  for (const name of names) await nodePdfTextExtractor.extract(readFixture(name));
+}
 
 /** A share source the test drives: `share()` is "Share to Checkzy" from another app. */
 export function fakeSharedStatements(): SharedStatementSource & { share(shared: SharedStatement): void } {

@@ -2,18 +2,22 @@ import { StatementImportError, type PdfTextExtractor, type StatementPage } from 
 import { FIXTURE_PASSWORD, FIXTURES, readFixture } from "@checkzy/statement-parsers/testing";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   createTestContainer,
   fakeSharedStatements,
   fixtureFile,
   nodePdfTextExtractor,
+  preloadFixturePages,
   renderApp,
 } from "../../app/test-utils";
 
 /* Synthetic statements only (packages/statement-parsers/fixtures): invented people, merchants and amounts. */
 
 const SLOW = { timeout: 5000 };
+
+// pdfjs's cold start (worker module, canvas) is paid here once, not inside a 5 s test; slow CI runners need the longer hook timeout.
+beforeAll(() => preloadFixturePages([FIXTURES.threeMonth, FIXTURES.octoberOverlap, FIXTURES.share, FIXTURES.otherBank, FIXTURES.scanned, FIXTURES.totalsMismatch]), 30_000);
 
 function pdfInput(): HTMLInputElement {
   return screen.getByLabelText<HTMLInputElement>("Statement PDF");
@@ -59,7 +63,8 @@ describe("05 Import statement", () => {
 describe("importing a 3-month statement from the file picker", () => {
   it("shows the steps, then Sharp, all imported with the count, range and totals", async () => {
     const user = userEvent.setup();
-    const { container } = await openImport();
+    const extractor = heldExtractor();
+    const { container } = await openImport(await createTestContainer({ seed: false, pdfTextExtractor: extractor }));
 
     await importFixture(user, FIXTURES.threeMonth);
 
@@ -70,6 +75,7 @@ describe("importing a 3-month statement from the file picker", () => {
     ["Reading statement", "Finding transactions", "Categorising", "Checking for subscriptions"].forEach((label, index) => {
       expect(steps[index]).toHaveTextContent(new RegExp(`^${label}`));
     });
+    extractor.release();
 
     expect(await screen.findByRole("heading", { level: 1, name: "Sharp, all imported." }, SLOW)).toBeInTheDocument();
     const saved = await container.transactions.count();
