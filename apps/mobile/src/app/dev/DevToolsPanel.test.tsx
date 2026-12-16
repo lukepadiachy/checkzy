@@ -43,6 +43,19 @@ describe("Developer tools on Settings (dev builds)", () => {
     expect(await container.settings.get("dev.sampleData")).toBe("home");
   });
 
+  it("adds a synthetic statement ending today, keeping the rows already there (CHE-14)", async () => {
+    const user = userEvent.setup();
+    const { container } = await renderApp("/settings", await createTestContainer({ seed: true }));
+    const panel = await screen.findByRole("region", { name: "Developer tools" });
+
+    await user.click(within(panel).getByRole("button", { name: "Load sample statement ending today" }));
+
+    expect(await within(panel).findByText("Loaded a sample statement ending today (3 rows)")).toBeInTheDocument();
+    const [statement] = await container.statements.list();
+    expect(statement).toMatchObject({ periodStart: "2024-12-05", periodEnd: "2024-12-11", transactionCount: 3 });
+    expect(await container.transactions.count()).toBe(9 + 3);
+  });
+
   it("times the queries and lists each one", async () => {
     const user = userEvent.setup();
     await renderApp("/settings");

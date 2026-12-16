@@ -11,9 +11,9 @@ export const homeKeys = {
 
 /** Home's numbers for the cycle `today` is in; the key includes today, so a new day recomputes. */
 export function useHomeSummary(rule: PaydayRule, today: IsoDate) {
-  const { transactions, merchants, recurring } = useContainer();
+  const { transactions, merchants, recurring, statements } = useContainer();
   return useQuery({
     queryKey: homeKeys.summary(rule, today),
-    queryFn: () => computeCycleSummary({ transactions, merchants, recurring }, rule, today),
+    queryFn: () => computeCycleSummary({ transactions, merchants, recurring, statements }, rule, today),
   });
 }

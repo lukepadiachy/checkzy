@@ -47,7 +47,7 @@ type Filled = Awaited<ReturnType<typeof filledContainer>>["container"];
 
 /** What "identical" means: every row and every Home number for the current cycle. */
 async function snapshot(container: Filled) {
-  const deps = { transactions: container.transactions, merchants: container.merchants, recurring: container.recurring };
+  const deps = { transactions: container.transactions, merchants: container.merchants, recurring: container.recurring, statements: container.statements };
   const summary = await computeCycleSummary(deps, PAYDAY, "2026-11-20");
   return {
     count: await container.transactions.count(),

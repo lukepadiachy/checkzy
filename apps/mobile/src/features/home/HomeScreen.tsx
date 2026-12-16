@@ -8,6 +8,7 @@ import { BankFeesCard } from "./BankFeesCard";
 import { useHomeSummary } from "./queries";
 import { RecurringCallout } from "./RecurringCallout";
 import { SafeToSpendCard } from "./SafeToSpendCard";
+import { StaleStatementHint } from "./StaleStatementHint";
 import { TopMerchantsCard } from "./TopMerchantsCard";
 import { WhereItWentCard } from "./WhereItWentCard";
 
@@ -57,16 +58,20 @@ function Dashboard({ payday, onImport }: { payday: PaydayRule; onImport: () => v
       ) : query.data.kind === "empty" ? (
         <Empty onImport={onImport} />
       ) : (
-        <Populated summary={query.data.summary} />
+        <Populated summary={query.data.summary} onImport={onImport} />
       )}
     </div>
   );
 }
 
-function Populated({ summary }: { summary: CycleSummary }) {
+function Populated({ summary, onImport }: { summary: CycleSummary; onImport: () => void }) {
   return (
     <div className="flex flex-col gap-3 px-4">
       <h1 className="sr-only">Home</h1>
+      {/* Above the hero: it says how far to trust the numbers below. */}
+      {summary.staleStatementEnd !== null && (
+        <StaleStatementHint end={summary.staleStatementEnd} today={summary.today} onImport={onImport} />
+      )}
       <SafeToSpendCard summary={summary} />
       {summary.recurring !== null && <RecurringCallout summary={summary.recurring} />}
       <WhereItWentCard breakdown={summary.breakdown} />
