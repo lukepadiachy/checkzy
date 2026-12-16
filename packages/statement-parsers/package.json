@@ -3,8 +3,27 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "StatementParser implementations per bank (Capitec first) plus the ParserRegistry.",
+  "description": "StatementParser implementations per bank (Capitec first) plus the PDF text extraction they read.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "fixtures": "node scripts/generate-fixtures.ts"
+  },
+  "dependencies": {
+    "@checkzy/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@cantoo/pdf-lib": "2.11.1",
+    "@checkzy/config": "workspace:*",
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
+    "pdfjs-dist": "6.5.438",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
   }
 }
