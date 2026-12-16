@@ -7,4 +7,6 @@ export interface SubscriptionStateRepository {
   find(id: string): Promise<SubscriptionState | null>;
   /** Inserts or replaces. */
   save(state: SubscriptionState): Promise<void>;
+  /** Forgets every choice ("Delete all my data", and the dev reseed). */
+  deleteAll(): Promise<void>;
 }

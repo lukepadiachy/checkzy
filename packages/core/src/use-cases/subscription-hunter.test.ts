@@ -50,6 +50,10 @@ function fakeStates(initial: readonly SubscriptionState[] = []): SubscriptionSta
       rows.set(state.id, state);
       return Promise.resolve();
     },
+    deleteAll: () => {
+      rows.clear();
+      return Promise.resolve();
+    },
   };
 }
 

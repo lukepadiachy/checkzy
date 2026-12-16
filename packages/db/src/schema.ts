@@ -87,3 +87,20 @@ export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
+
+/** The user's choices per detected subscription (CHE-9); detection itself is computed on read. */
+export const subscriptionStates = sqliteTable(
+  "subscription_states",
+  {
+    /** The recurring series id (the merchant key). */
+    id: text("id").primaryKey(),
+    status: text("status").notNull().default("active"),
+    /** 1 when "Remind me 2 days before the next charge" is on. */
+    reminder: integer("reminder").notNull().default(0),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    check("subscription_states_status_known", sql`${table.status} IN ('active', 'cancelled', 'ignored')`),
+    check("subscription_states_reminder_is_flag", sql`${table.reminder} IN (0, 1)`),
+  ],
+);
