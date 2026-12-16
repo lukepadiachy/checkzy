@@ -74,6 +74,15 @@ public class StatementSharePlugin extends Plugin {
         });
     }
 
+    /** "Delete all data": removes every app-private copy still waiting (normally none). */
+    @PluginMethod
+    public void releaseAll(PluginCall call) {
+        io.execute(() -> {
+            deleteAllCopies();
+            call.resolve();
+        });
+    }
+
     private boolean handle(Intent intent, boolean silentIfDenied) {
         if (intent == null) return false;
         String action = intent.getAction();

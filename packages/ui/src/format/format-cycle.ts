@@ -19,3 +19,11 @@ export function formatDateRange(start: string, end: string): string {
   const from = startYear === endYear ? formatDayMonth(start) : `${formatDayMonth(start)} ${startYear}`;
   return `${from} → ${formatDayMonth(end)} ${endYear}`;
 }
+
+/** A statement as Settings lists it (17 Settings): "Sep → Dec 2026", or "Nov 2025 → Jan 2026" across a year. */
+export function formatMonthRange(start: string, end: string): string {
+  const month = (isoDate: string) => formatDayMonth(isoDate).split(" ")[1] ?? "";
+  const [startYear, endYear] = [start.slice(0, 4), end.slice(0, 4)];
+  const from = startYear === endYear ? month(start) : `${month(start)} ${startYear}`;
+  return `${from} → ${month(end)} ${endYear}`;
+}

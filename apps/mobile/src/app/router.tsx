@@ -15,6 +15,7 @@ import { PaydayScreen } from "../features/onboarding/PaydayScreen";
 import { PrivacyScreen } from "../features/onboarding/PrivacyScreen";
 import { isOnboardingPath, ONBOARDING_START } from "../features/onboarding/steps";
 import { WelcomeScreen } from "../features/onboarding/WelcomeScreen";
+import { PaydaySettingsScreen } from "../features/settings/PaydaySettingsScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { SubscriptionDetailRoute } from "../features/subscriptions/SubscriptionDetailRoute";
 import { SubscriptionsScreen } from "../features/subscriptions/SubscriptionsScreen";
@@ -90,6 +91,7 @@ const routeTree = rootRoute.addChildren([
   // A full page (not a sheet): reminders deep-link straight to it.
   createRoute({ getParentRoute: () => rootRoute, path: "/subscriptions/$id", component: SubscriptionDetailRoute }),
   createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: SettingsScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: "/settings/payday", component: PaydaySettingsScreen }),
   onboardingRoute.addChildren([
     createRoute({ getParentRoute: () => onboardingRoute, path: "/", component: WelcomeScreen }),
     createRoute({ getParentRoute: () => onboardingRoute, path: "/privacy", component: PrivacyScreen }),
