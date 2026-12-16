@@ -23,6 +23,7 @@ appId: za.co.checkzy.app
 - tapOn: "Settings"
 - scrollUntilVisible:
     element: "Load Home sample"
+    centerElement: true
 - tapOn: "Load Home sample"
 - extendedWaitUntil:
     visible: "Loaded .* Home sample rows"
@@ -32,19 +33,21 @@ appId: za.co.checkzy.app
 # Hero: safe to spend, days to payday, what is left.
 - assertVisible: "Safe to spend"
 - assertVisible: ".*days? to payday"
-- assertVisible: "/day"
+- assertVisible: "R[0-9 ]+/day"
 - assertVisible: ".*left until payday on the 25th"
 - assertNotVisible: "This cycle, in short"
 
 # Where it went, top merchants, bank fees.
 - scrollUntilVisible:
     element: "Where it went"
-- assertVisible: "Rent & Home"
-- assertVisible: "Other"
+# Each category row is one node: "<category>[change on last cycle]R<amount>".
+- assertVisible: "Rent & Home.*R[0-9 ]+"
+- assertVisible: "Other.*R[0-9 ]+"
 - scrollUntilVisible:
     element: "Top merchants"
-- assertVisible: "Checkers"
-- assertVisible: "Paid 7 times"
+# Each merchant row is one node: "<merchant>Paid <n> timesR<amount>".
+- scrollUntilVisible:
+    element: "CheckersPaid 7 timesR.*"
 - scrollUntilVisible:
     element: "Capitec fees this cycle"
 - assertVisible: "R82.50 over the last 3 months"
@@ -53,10 +56,11 @@ appId: za.co.checkzy.app
 - tapOn: "Settings"
 - scrollUntilVisible:
     element: "Load Home sample \\(over budget\\)"
+    centerElement: true
 - tapOn: "Load Home sample \\(over budget\\)"
 - extendedWaitUntil:
-    visible: ".*\\(over budget\\)"
+    visible: "Loaded .* Home sample rows \\(over budget\\)"
     timeout: 10000
 - tapOn: "Home"
-- assertVisible: "R0"
+- assertVisible: "R0/day"
 - assertVisible: ".*over: you've spent more than came in this cycle"
