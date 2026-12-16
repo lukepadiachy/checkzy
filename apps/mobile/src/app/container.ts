@@ -1,11 +1,13 @@
 import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
-import { createRuleCategoriser, merchantNormaliser } from "@checkzy/categorisation";
+import { createImportCategoriser, merchantNormaliser } from "@checkzy/categorisation";
 import {
   createStatementImporter,
   type CategoryRepository,
   type Clock,
   type MerchantNormaliser,
+  type MerchantRuleRepository,
   type PdfTextExtractor,
+  type RecurringLookup,
   type RecurringSummarySource,
   type SettingsRepository,
   type SharedStatementSource,
@@ -16,7 +18,7 @@ import {
 import { createStore, openCapacitorSqlite, type SqliteDriver } from "@checkzy/db";
 import { createStatementParsers } from "@checkzy/statement-parsers";
 import { Capacitor } from "@capacitor/core";
-import { noRecurringYet } from "./adapters/no-recurring-yet";
+import { noRecurringTransactionsYet, noRecurringYet } from "./adapters/no-recurring-yet";
 import { createSharedStatements } from "./adapters/statement-share";
 import { webCryptoHasher } from "./adapters/web-crypto-hasher";
 import { createWorkerPdfTextExtractor } from "./adapters/worker-pdf-text-extractor";
@@ -33,15 +35,19 @@ export interface Container {
   readonly categories: CategoryRepository;
   readonly statements: StatementRepository;
   readonly settings: SettingsRepository;
+  /** The user's "Apply to all <merchant>" rules; every import uses them. */
+  readonly merchantRules: MerchantRuleRepository;
   /** pdfjs in a Web Worker; tests swap in a Node reader. */
   readonly pdfTextExtractor: PdfTextExtractor;
   readonly statementImporter: StatementImporter;
   /** PDFs shared into the app (Android share sheet / "Open with"); nothing in the browser. */
   readonly sharedStatements: SharedStatementSource;
-  /** Merchant names from bank descriptions (Home's top merchants). */
+  /** Merchant names from bank descriptions (Home's top merchants, transaction detail, merchant rules). */
   readonly merchants: MerchantNormaliser;
   /** Debit orders and subscriptions for the Home callout; empty until CHE-9. */
   readonly recurring: RecurringSummarySource;
+  /** Which rows get the "Recurring" badge; none until CHE-9. */
+  readonly recurringTransactions: RecurringLookup;
 }
 
 /** The plugin stores it as databases/checkzySQLite.db in the app's private storage. */
@@ -67,6 +73,7 @@ async function openAppDatabase(): Promise<SqliteDriver> {
 
 export function createContainer(overrides: Partial<Container> = {}): Container {
   const store = createStore(openAppDatabase, {
+    merchants: merchantNormaliser,
     onReady: ({ openMs }) => {
       recordTiming("Database open (key, SQLCipher, migrations)", openMs);
     },
@@ -77,6 +84,7 @@ export function createContainer(overrides: Partial<Container> = {}): Container {
     sharedStatements: overrides.sharedStatements ?? createSharedStatements(),
     merchants: merchantNormaliser,
     recurring: noRecurringYet,
+    recurringTransactions: noRecurringTransactionsYet,
     ...store,
     ...overrides,
   };
@@ -86,7 +94,8 @@ export function createContainer(overrides: Partial<Container> = {}): Container {
     createStatementImporter({
       extractor: base.pdfTextExtractor,
       parsers: createStatementParsers(),
-      categoriser: createRuleCategoriser(),
+      // User rules first (after fees), then the built-in rules; rules are read fresh for every import.
+      loadCategoriser: async () => createImportCategoriser(await base.merchantRules.list(), base.merchants),
       hasher: webCryptoHasher,
       statements: base.statements,
       transactions: base.transactions,

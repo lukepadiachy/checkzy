@@ -1,4 +1,5 @@
 import {
+  FEE_PART_PREFIX,
   money,
   StatementImportError,
   type IsoDate,
@@ -218,7 +219,7 @@ function toStatementRows(row: BankRow): StatementRow[] {
   if (fee !== undefined) {
     rows.push({
       date: row.date,
-      description: main === undefined ? description : `Fee: ${description}`,
+      description: main === undefined ? description : `${FEE_PART_PREFIX}${description}`,
       amount: fee,
       balance,
       bankCategory: main === undefined ? bankCategory : "Fees",

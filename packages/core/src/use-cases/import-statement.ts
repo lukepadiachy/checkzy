@@ -34,7 +34,8 @@ export interface ImportStatementDeps {
   readonly extractor: PdfTextExtractor;
   /** Tried in order; the first whose `canParse` is true reads the statement. */
   readonly parsers: readonly StatementParser[];
-  readonly categoriser: Categoriser;
+  /** The categoriser chain with the user's current merchant rules; loaded once per import. */
+  readonly loadCategoriser: () => Promise<Categoriser>;
   readonly hasher: Hasher;
   readonly statements: StatementRepository;
   readonly transactions: Pick<TransactionRepository, "findExistingIds">;
@@ -97,7 +98,8 @@ async function importStatement(deps: ImportStatementDeps, request: ImportRequest
     fileSha256,
     transactionCount: parsed.rows.length,
   };
-  const transactions = await categoriseRows(deps.categoriser, parsed.rows, ids, statement.id, report, signal);
+  const categoriser = await deps.loadCategoriser();
+  const transactions = await categoriseRows(categoriser, parsed.rows, ids, statement.id, report, signal);
 
   // Checking for subscriptions (06 Importing, step 4) arrives with DetectRecurring in CHE-9.
   report({ step: "subscriptions", found: 0 });
@@ -202,13 +204,15 @@ async function categoriseRows(
     throwIfCancelled(signal);
     const id = ids[index];
     if (id === undefined) throw new Error("Every row needs an id");
+    const categorisation = await categoriser.categorise(row);
     transactions.push({
       id,
       date: row.date,
       description: row.description,
       amount: row.amount,
       balance: row.balance,
-      categoryId: await categoriser.categorise(row),
+      categoryId: categorisation?.categoryId ?? null,
+      categorySource: categorisation?.source ?? null,
       statementId,
     });
     const done = index + 1;

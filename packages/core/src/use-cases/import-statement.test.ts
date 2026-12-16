@@ -124,7 +124,13 @@ function fakeParser(statements: Record<string, ParsedStatement>): StatementParse
 /** Groceries for "GROCER", fees for fee rows, nothing else. */
 const fakeCategoriser: Categoriser = {
   categorise: (r) =>
-    Promise.resolve(r.isFee ? "bank-fees" : r.description.includes("GROCER") ? "groceries" : null),
+    Promise.resolve(
+      r.isFee
+        ? { categoryId: "bank-fees", source: "rule" }
+        : r.description.includes("GROCER")
+          ? { categoryId: "groceries", source: "rule" }
+          : null,
+    ),
 };
 
 function memoryStore() {
@@ -151,7 +157,11 @@ function memoryStore() {
       statements.set(statement.id, statement);
       for (const item of items) {
         const old = transactions.get(item.id);
-        transactions.set(item.id, old ? { ...item, categoryId: old.categoryId ?? item.categoryId, statementId: old.statementId } : item);
+        transactions.set(item.id, old?.categoryId != null
+            ? { ...item, categoryId: old.categoryId, categorySource: old.categorySource, statementId: old.statementId }
+            : old
+              ? { ...item, statementId: old.statementId }
+              : item);
       }
       return Promise.resolve();
     },
@@ -170,7 +180,7 @@ function setup(statements: Record<string, ParsedStatement>, extractorOptions: { 
   const deps: ImportStatementDeps = {
     extractor,
     parsers: [fakeParser(statements)],
-    categoriser: fakeCategoriser,
+    loadCategoriser: () => Promise.resolve(fakeCategoriser),
     hasher: fakeHasher,
     statements: store.repository,
     transactions: { findExistingIds: store.findExistingIds },
@@ -233,6 +243,34 @@ describe("importing a statement", () => {
     const saved = [...store.transactions.values()];
     expect(saved.every((t) => t.statementId === summary.statement.id)).toBe(true);
     expect(saved.find((t) => t.description === "SAMPLE PAYMENT")?.categoryId).toBeNull();
+  });
+
+  it("stores how each row was categorised: the categoriser's source, or none when it had no answer", async () => {
+    const { importer, store } = setup({ q3: statementOf(THREE_MONTHS) });
+    await importer.importStatement({ bytes: pdfBytes("q3") });
+    const saved = [...store.transactions.values()];
+    expect(saved.find((t) => t.description === "SAMPLE GROCER")).toMatchObject({ categoryId: "groceries", categorySource: "rule" });
+    expect(saved.find((t) => t.description === "SAMPLE PAYMENT")).toMatchObject({ categoryId: null, categorySource: null });
+  });
+
+  it("loads the categoriser (with the user's current rules) once per import", async () => {
+    const store = memoryStore();
+    let loads = 0;
+    const importer = createStatementImporter({
+      extractor: fakeExtractor(),
+      parsers: [fakeParser({ q3: statementOf(THREE_MONTHS) })],
+      loadCategoriser: () => {
+        loads += 1;
+        return Promise.resolve({ categorise: () => Promise.resolve({ categoryId: "takeaways", source: "user" as const }) });
+      },
+      hasher: fakeHasher,
+      statements: store.repository,
+      transactions: { findExistingIds: store.findExistingIds },
+      clock: { now: () => NOW },
+    });
+    await importer.importStatement({ bytes: pdfBytes("q3") });
+    expect(loads).toBe(1);
+    expect([...store.transactions.values()].every((t) => t.categorySource === "user")).toBe(true);
   });
 
   it("never keeps the account number itself, only a hash of it", async () => {

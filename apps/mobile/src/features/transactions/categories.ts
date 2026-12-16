@@ -21,7 +21,7 @@ import {
 /**
  * The category picker's list (13 Category picker), in design order. The same ids are seeded
  * into the database by packages/db/migrations/0001_seed_categories.sql (a test keeps them in
- * sync). CHE-8 moves the ids into core/categorisation; the icons stay with the UI.
+ * sync, and with core's DEFAULT_CATEGORY_IDS). Labels and icons are presentation, so they live here.
  */
 export const CATEGORIES = [
   { id: "groceries", label: "Groceries", Icon: CartIcon },

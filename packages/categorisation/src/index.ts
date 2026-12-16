@@ -3,7 +3,9 @@ export {
   createBankCategoryCategoriser,
   createCategoriserChain,
   createDictionaryCategoriser,
+  createImportCategoriser,
   createRuleCategoriser,
+  createUserRuleCategoriser,
   feeCategoriser,
 } from "./categorisers";
 export { createPhraseMatcher, normalise } from "./phrase-matcher";

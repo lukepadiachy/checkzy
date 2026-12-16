@@ -5,6 +5,8 @@ export type { EmbeddingService } from "./embedding-service";
 export type { Hasher } from "./hasher";
 export type { LlmService } from "./llm-service";
 export type { MerchantNormaliser } from "./merchant-normaliser";
+export type { MerchantRuleRepository } from "./merchant-rule-repository";
+export type { RecurringLookup } from "./recurring-lookup";
 export type { RecurringSummary, RecurringSummarySource } from "./recurring-summary-source";
 export type { PdfTextExtractor, PdfTextOptions } from "./pdf-text-extractor";
 export type { SettingsRepository } from "./settings-repository";

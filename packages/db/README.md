@@ -6,7 +6,8 @@ Implements the repository ports in `@checkzy/core`. Only `apps/mobile/src/app/co
 
 | Path | What |
 |---|---|
-| `src/schema.ts` | Tables: `transactions`, `categories`, `statements`, `settings`. Money is integer cents (CHECK-enforced); dates are ISO `YYYY-MM-DD`. |
+| `src/schema.ts` | Tables: `transactions`, `categories`, `statements`, `settings`, `merchant_rules`. Money is integer cents (CHECK-enforced); dates are ISO `YYYY-MM-DD`. |
+| `src/merchant-keys.ts` | Each row's `merchant_key` (core `merchantKey`, from the app's normaliser passed to `createStore`): set on save, and filled on open for rows saved before migration 0003. `""` means "no merchant" (fee parts). |
 | `migrations/` | drizzle-kit output, bundled into the app as text and applied at startup by `src/migrate.ts`. |
 | `src/repositories/` | Port adapters (transactions, categories, statements, settings). |
 | `src/capacitor/capacitor-driver.ts` | Opens the plugin connection: SQLCipher + Keystore-held key on Android, jeep-sqlite (IndexedDB, unencrypted) on the web dev server. |
@@ -26,4 +27,6 @@ Never edit a migration that has shipped: add a new one.
 
 - Selects must not return two columns with the same name: the plugin returns rows as objects.
 - Writes that must be atomic go through `db.batch([...])` (one plugin `executeSet` transaction): `statements.saveImport` saves a statement and its rows together.
-- Saving a row that exists keeps its `category_id` and `statement_id` (`coalesce`): a re-import never undoes the user's category.
+- Saving a row that exists keeps its `category_id`, `category_source` and `statement_id` (`coalesce`): a re-import never undoes the user's category, even when a user merchant rule now says otherwise. A row that still had no category takes the import's (for example a user rule's).
+- `category_source` is `'rule'`, `'ai'` (CHE-11) or `'user'`, and null exactly when `category_id` is null. Migration 0003 set `'rule'` on rows that already had a category.
+- Search (`listNewestFirst` with a filter) is the SQL form of core's `matchesSearch`; a test checks they agree.

@@ -1,6 +1,6 @@
 // @vitest-environment node
 // LOCAL ONLY: checks the real Capitec statement on this machine; skipped when absent (CI). Prints booleans only.
-import { createRuleCategoriser } from "@checkzy/categorisation";
+import { createRuleCategoriser, merchantNormaliser } from "@checkzy/categorisation";
 import { createStatementImporter, type ParsedStatement, type StatementPage } from "@checkzy/core";
 import { createTestStore } from "@checkzy/db/testing";
 import { CapitecPdfParser, extractPages } from "@checkzy/statement-parsers";
@@ -85,17 +85,17 @@ describe.skipIf(!existsSync(STATEMENT))("the real Capitec statement (local only,
     // Bank lines only: the fee part split off a payment is always a fee, so it would flatter the rate.
     const lines = parsed.rows.filter((row) => !(row.isFee && row.description.startsWith("Fee: ")));
     const results = await Promise.all(lines.map((row) => categoriser.categorise(row)));
-    const rate = results.filter((categoryId) => categoryId !== null).length / lines.length;
+    const rate = results.filter((categorisation) => categorisation !== null).length / lines.length;
     if (process.env["CHECKZY_PRINT_RATE"] === "1") console.log(`categorised: ${Math.floor(rate * 100)}%`);
     expect(rate >= TARGET_RATE).toBe(true);
   });
 
   it("imports end to end (checks pass, everything saved once, nothing on a second try)", async () => {
-    const store = createTestStore();
+    const store = createTestStore({ merchants: merchantNormaliser });
     const importer = createStatementImporter({
       extractor: { extract: (bytes, options) => extractPages(openPdfInNode, bytes, options) },
       parsers: [new CapitecPdfParser()],
-      categoriser: createRuleCategoriser(),
+      loadCategoriser: () => Promise.resolve(createRuleCategoriser()),
       hasher: webCryptoHasher,
       statements: store.statements,
       transactions: store.transactions,

@@ -9,6 +9,7 @@ import {
   type SharedStatementSource,
   type StatementPage,
 } from "@checkzy/core";
+import { merchantNormaliser } from "@checkzy/categorisation";
 import { createTestStore } from "@checkzy/db/testing";
 import { extractPages } from "@checkzy/statement-parsers";
 import { openPdfInNode, readFixture } from "@checkzy/statement-parsers/testing";
@@ -97,7 +98,7 @@ export async function createTestContainer({
     clock: testClock,
     pdfTextExtractor: nodePdfTextExtractor,
     sharedStatements: fakeSharedStatements(),
-    ...createTestStore(),
+    ...createTestStore({ merchants: merchantNormaliser }),
     ...overrides,
   });
   if (seed) await container.transactions.saveAll(readableSampleTransactions(TEST_TODAY));
@@ -106,10 +107,13 @@ export async function createTestContainer({
 }
 
 /** Renders the whole app at a path with an in-memory history and a back stack the test can press. */
-export async function renderApp(initialPath = "/", container?: Container) {
+export async function renderApp(initialPath = "/", container?: Container, options: { staleTime?: number } = {}) {
   const appContainer = container ?? (await createTestContainer());
   // Retries off, so error states show at once. A new client per render: nothing cached across "launches".
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  // A long staleTime proves a screen refreshes because its data was invalidated, not because it remounted.
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: options.staleTime ?? 0 }, mutations: { retry: false } },
+  });
   const router = createAppRouter(
     { queryClient, container: appContainer },
     createMemoryHistory({ initialEntries: [initialPath] }),
@@ -120,5 +124,5 @@ export async function renderApp(initialPath = "/", container?: Container) {
       <RouterProvider router={router} />
     </Providers>,
   );
-  return { router, backStack, container: appContainer, unmount: result.unmount };
+  return { router, backStack, queryClient, container: appContainer, unmount: result.unmount };
 }

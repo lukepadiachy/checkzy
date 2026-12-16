@@ -38,7 +38,7 @@ export interface CycleSummary {
 export type HomeSummary = { readonly kind: "empty" } | { readonly kind: "ready"; readonly summary: CycleSummary };
 
 export interface ComputeCycleSummaryDeps {
-  readonly transactions: TransactionRepository;
+  readonly transactions: Pick<TransactionRepository, "count" | "listBetween">;
   readonly merchants: MerchantNormaliser;
   readonly recurring: RecurringSummarySource;
 }

@@ -46,12 +46,18 @@ export const transactions = sqliteTable(
     amountCents: integer("amount_cents").notNull(),
     balanceCents: integer("balance_cents"),
     categoryId: text("category_id").references(() => categories.id, { onDelete: "set null" }),
+    /** How the category was set: 'rule', 'ai' (CHE-11) or 'user'; null when there is no category. */
+    categorySource: text("category_source"),
+    /** `merchantKey` from core ("kwikspar"); filled on save, null for fee parts. Rules and search use it. */
+    merchantKey: text("merchant_key"),
   },
   (table) => [
     // Transactions list (newest first, keyset paging) and every date-range query (Home).
     index("transactions_date_id_idx").on(table.date, table.id),
     // Category filter and per-category history, newest first.
     index("transactions_category_date_idx").on(table.categoryId, table.date, table.id),
+    // "Apply to all <merchant>" and its count.
+    index("transactions_merchant_key_idx").on(table.merchantKey),
     // Deleting a statement cascades to its rows.
     index("transactions_statement_idx").on(table.statementId),
     check("transactions_amount_is_cents", sql`typeof(${table.amountCents}) = 'integer'`),
@@ -60,8 +66,22 @@ export const transactions = sqliteTable(
       sql`${table.balanceCents} IS NULL OR typeof(${table.balanceCents}) = 'integer'`,
     ),
     check("transactions_date_is_iso", sql`${table.date} GLOB '${sql.raw(ISO_DATE_GLOB)}'`),
+    check(
+      "transactions_category_source_known",
+      sql`${table.categorySource} IS NULL OR ${table.categorySource} IN ('rule', 'ai', 'user')`,
+    ),
   ],
 );
+
+/** The user's "Apply to all <merchant>" rules; the import categorises those merchants with them. */
+export const merchantRules = sqliteTable("merchant_rules", {
+  merchantKey: text("merchant_key").primaryKey(),
+  merchantName: text("merchant_name").notNull(),
+  categoryId: text("category_id")
+    .notNull()
+    .references(() => categories.id, { onDelete: "cascade" }),
+  updatedAt: text("updated_at").notNull(),
+});
 
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
