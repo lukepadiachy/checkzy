@@ -16,4 +16,13 @@ export interface StatementRepository {
   }): Promise<Statement | null>;
   /** Statement and transactions in ONE database transaction; existing rows keep their category and statement. */
   saveImport(statement: Statement, transactions: readonly Transaction[]): Promise<void>;
+  /** Deletes a statement in ONE transaction; its rows that another statement of the same account covers move to that statement. */
+  remove(id: string): Promise<StatementRemoval>;
+}
+
+/** What deleting a statement did to its transactions. */
+export interface StatementRemoval {
+  readonly deletedTransactions: number;
+  /** Rows kept because an overlapping statement of the same account also lists them. */
+  readonly keptTransactions: number;
 }

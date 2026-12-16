@@ -1,5 +1,7 @@
 import type {
+  BackupDataStore,
   CategoryRepository,
+  DataEraser,
   ChargeHistory,
   MerchantNormaliser,
   MerchantRuleRepository,
@@ -12,6 +14,7 @@ import type { SqliteDriver } from "./driver";
 import { backfillMerchantKeys } from "./merchant-keys";
 import { migrate } from "./migrate";
 import { createDatabase, type CheckzyDatabase } from "./proxy";
+import { createBackupDataStore } from "./repositories/backup-data-store";
 import { createCategoryRepository } from "./repositories/category-repository";
 import { createChargeHistory } from "./repositories/charge-history";
 import { createMerchantRuleRepository } from "./repositories/merchant-rule-repository";
@@ -31,6 +34,10 @@ export interface CheckzyStore {
   readonly chargeHistory: ChargeHistory;
   /** Cancelled / ignored / reminder choices per subscription. */
   readonly subscriptionStates: SubscriptionStateRepository;
+  /** Whole-dataset export and all-or-nothing replace (backup and restore). */
+  readonly backupData: BackupDataStore;
+  /** Deletes the database file and its key; the next repository call starts a fresh, empty database. */
+  readonly database: DataEraser;
 }
 
 export interface StoreOptions {
@@ -53,24 +60,26 @@ export interface StoreOptions {
  */
 export function createStore(openDriver: () => Promise<SqliteDriver>, options: StoreOptions): CheckzyStore {
   const now = options.now ?? (() => performance.now());
-  let opening: Promise<CheckzyDatabase> | null = null;
+  let opening: Promise<{ driver: SqliteDriver; db: CheckzyDatabase }> | null = null;
 
-  async function open(): Promise<CheckzyDatabase> {
+  async function open(): Promise<{ driver: SqliteDriver; db: CheckzyDatabase }> {
     const started = now();
     const driver = await openDriver();
     const applied = await migrate(driver);
     const merchantKeysFilled = await backfillMerchantKeys(driver, options.merchants);
     options.onReady?.({ openMs: now() - started, applied, merchantKeysFilled });
-    return createDatabase(driver);
+    return { driver, db: createDatabase(driver) };
   }
 
-  function getDb(): Promise<CheckzyDatabase> {
+  function connection(): Promise<{ driver: SqliteDriver; db: CheckzyDatabase }> {
     opening ??= open().catch((error: unknown) => {
       opening = null;
       throw error;
     });
     return opening;
   }
+
+  const getDb = async () => (await connection()).db;
 
   return {
     transactions: createTransactionRepository(getDb, options.merchants),
@@ -80,5 +89,13 @@ export function createStore(openDriver: () => Promise<SqliteDriver>, options: St
     merchantRules: createMerchantRuleRepository(getDb),
     chargeHistory: createChargeHistory(getDb),
     subscriptionStates: createSubscriptionStateRepository(getDb),
+    backupData: createBackupDataStore(getDb, options.merchants),
+    database: {
+      async eraseAll() {
+        const { driver } = await connection();
+        opening = null;
+        await driver.destroy();
+      },
+    },
   };
 }

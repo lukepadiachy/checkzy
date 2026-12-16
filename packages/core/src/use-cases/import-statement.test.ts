@@ -153,6 +153,7 @@ function memoryStore() {
             s.periodEnd === query.periodEnd,
         ) ?? null,
       ),
+    remove: () => Promise.reject(new Error("Not used by the import")),
     saveImport: (statement, items) => {
       statements.set(statement.id, statement);
       for (const item of items) {

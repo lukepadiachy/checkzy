@@ -135,3 +135,30 @@ export { createSubscriptionHunter, LOOKBACK_DAYS, recurringSummary, toCharge } f
 export type { SubscriptionDetail, SubscriptionHunter, SubscriptionHunterDeps } from "./use-cases/subscription-hunter";
 export { remindersFor, setSubscriptionReminder, setSubscriptionStatus, syncReminders } from "./use-cases/subscription-actions";
 export type { ReminderChange, SubscriptionActionDeps } from "./use-cases/subscription-actions";
+export { BackupError, isBackupError } from "./domain/backup-error";
+export type { BackupErrorCode } from "./domain/backup-error";
+export {
+  BACKUP_FORMAT_VERSION,
+  BACKUP_MAGIC,
+  CHECKSUM_BYTES,
+  encodeBackupHeader,
+  GCM_TAG_BYTES,
+  joinBackupFile,
+  MAX_PBKDF2_ITERATIONS,
+  MIN_PBKDF2_ITERATIONS,
+  NONCE_BYTES,
+  parseBackupFile,
+  PBKDF2_ITERATIONS,
+  SALT_BYTES,
+} from "./domain/backup-file";
+export type { BackupHeader, KdfParams, ParsedBackupFile } from "./domain/backup-file";
+export { BACKUP_DATA_VERSION, BACKUP_PAYLOAD_FORMAT, decodeBackupPayload, encodeBackupPayload } from "./domain/backup-data";
+export type { BackupData, BackupPayload, BackupSetting, BackupTransaction } from "./domain/backup-data";
+export { checkNewPassphrase, MAX_PASSPHRASE_LENGTH, MIN_PASSPHRASE_LENGTH } from "./domain/passphrase";
+export type { PassphraseProblem } from "./domain/passphrase";
+export { BACKUP_NUDGE_DAYS, backupStatus } from "./domain/backup-reminder";
+export type { BackupStatus, BackupStatusInput } from "./domain/backup-reminder";
+export { BACKUP_FILE_EXTENSION, backUp, backupFileName, createBackupFile, readBackupFile, restoreBackup } from "./use-cases/backup";
+export type { BackUpDeps, BackupCryptoDeps, CreateBackupDeps, RestoreDeps } from "./use-cases/backup";
+export { deleteAllData } from "./use-cases/delete-all-data";
+export type { DeleteAllDataDeps } from "./use-cases/delete-all-data";

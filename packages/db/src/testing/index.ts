@@ -17,6 +17,6 @@ export interface TestStoreOptions {
 
 /** A migrated, empty store on in-memory SQLite, for tests anywhere in the workspace. */
 export function createTestStore({ path = ":memory:", merchants = firstWordMerchants }: TestStoreOptions = {}): CheckzyStore {
-  const driver = createNodeSqliteDriver(path);
-  return createStore(() => Promise.resolve(driver), { merchants });
+  // A new connection per open, so an erased store starts again on a fresh, empty database (as on the phone).
+  return createStore(() => Promise.resolve(createNodeSqliteDriver(path)), { merchants });
 }

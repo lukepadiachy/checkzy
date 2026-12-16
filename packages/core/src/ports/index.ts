@@ -14,7 +14,7 @@ export type { SettingsRepository } from "./settings-repository";
 export type { SharedStatement, SharedStatementSource } from "./shared-statements";
 export type { ImportRequest, PickedStatementFile, StatementImporter } from "./statement-importer";
 export type { PositionedText, StatementPage, StatementParser } from "./statement-parser";
-export type { StatementRepository } from "./statement-repository";
+export type { StatementRemoval, StatementRepository } from "./statement-repository";
 export type {
   CategoryTotal,
   PeriodSummary,
@@ -25,3 +25,5 @@ export type {
 } from "./transaction-repository";
 export type { Reminder, ReminderPermission, ReminderScheduler } from "./reminder-scheduler";
 export type { SubscriptionStateRepository } from "./subscription-state-repository";
+export type { BackupDataStore, BackupFileSaver, PassphraseCipher, RandomBytes, SealInput } from "./backup";
+export type { DataEraser } from "./data-eraser";

@@ -21,4 +21,6 @@ export interface SqliteDriver {
   run(statement: SqlStatement): Promise<void>;
   /** Runs every statement in one transaction: all of them apply, or none do. */
   runInTransaction(statements: readonly SqlStatement[]): Promise<void>;
+  /** Closes the connection and deletes the database file (and, when encrypted, its key). The driver is unusable after. */
+  destroy(): Promise<void>;
 }
