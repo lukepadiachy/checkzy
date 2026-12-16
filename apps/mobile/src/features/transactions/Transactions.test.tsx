@@ -105,7 +105,7 @@ describe("11 Transactions: the list", () => {
 
   it("loads older pages from the database as the list reaches its end", async () => {
     const container = await createTestContainer({ seed: false });
-    const rows: Transaction[] = Array.from({ length: 120 }, (_, index) => ({
+    const rows: Transaction[] = Array.from({ length: 300 }, (_, index) => ({
       id: `p-${String(index).padStart(3, "0")}`,
       date: "2024-12-01",
       description: `SAMPLE ROW ${String(index).padStart(3, "0")}`,
@@ -118,11 +118,9 @@ describe("11 Transactions: the list", () => {
     await container.transactions.saveAll(rows);
     await renderApp("/transactions", container);
 
-    // Virtualised: only the rows near the screen are in the page, not all 50 loaded ones.
     await waitFor(() => {
-      expect(rowLink("p-119")).toBeInTheDocument();
+      expect(rowLink("p-299")).toBeInTheDocument();
     });
-    expect(rowLink("p-070")).not.toBeInTheDocument();
 
     // Scroll to the end until the oldest row has been paged in from the database.
     await waitFor(
@@ -132,7 +130,9 @@ describe("11 Transactions: the list", () => {
       },
       { timeout: 5_000 },
     );
-    expect(rowLink("p-119")).not.toBeInTheDocument();
+    // Virtualised: the newest rows are no longer in the page once the list is scrolled to its end.
+    expect(rowLink("p-299")).not.toBeInTheDocument();
+    expect(document.querySelectorAll('a[href^="/transactions/p-"]').length).toBeLessThan(120);
   });
 });
 

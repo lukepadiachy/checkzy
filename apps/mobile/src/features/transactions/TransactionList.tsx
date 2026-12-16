@@ -15,8 +15,8 @@ import { TransactionRowTile } from "./TransactionRowTile";
 /** First-guess heights before a row is measured: a day heading and a transaction row (64 dp + padding). */
 const DAY_HEIGHT = 44;
 const ROW_HEIGHT = 72;
-/** Rows drawn beyond the screen each way, so a fast fling never shows a blank gap. */
-const OVERSCAN = 12;
+/** Rows drawn beyond the screen each way (about 2 800 px): the WebView scrolls ahead of JavaScript during a fling, so this keeps rows under it. */
+const OVERSCAN = 40;
 /** Ask for the next page this many rows before the end. */
 const PREFETCH_ROWS = 20;
 
@@ -125,11 +125,9 @@ function VirtualRows({ items, hasMore, loadingMore, loadMore }: VirtualRowsProps
     if (hasMore && !loadingMore && lastVisible >= items.length - PREFETCH_ROWS) loadMore();
   }, [hasMore, loadingMore, lastVisible, items.length, loadMore]);
 
-  const visibleIds = visible.flatMap(({ index }) => {
-    const item = items[index];
-    return item?.kind === "transaction" ? [item.transaction.id] : [];
-  });
-  const recurring = useRecurringIds(visibleIds).data;
+  // Keyed by the loaded rows, so it changes once per page rather than on every scroll frame.
+  const loadedIds = items.flatMap((item) => (item.kind === "transaction" ? [item.transaction.id] : []));
+  const recurring = useRecurringIds(loadedIds).data;
   const today = clock.now();
 
   return (
