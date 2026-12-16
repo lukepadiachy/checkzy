@@ -52,6 +52,23 @@ Failures leave a screenshot and the screen hierarchy under `~/.maestro/tests/<ti
 - Regexes match the whole text node. A row such as Settings > Payday is one node ("Payday" + value), so
   match it as `"Payday.*25th of the month"`.
 
+## Last results (CHE-15)
+
+Maestro 2.14.0, `emulator-5554` (Android emulator, not a real phone), dev-tools debug build of
+`feat/che-15-status-bar-dark-mode`, 17 Dec 2026, light mode and gesture navigation, starting with only
+`capitec-3-month.fake.pdf` in Downloads:
+
+```text
+[Passed] che-10-settings (2m 18s)
+[Passed] che-7-home (31s)
+[Passed] che-5-onboarding (15s)
+[Passed] che-9-subscriptions (34s)
+[Passed] che-4-category-survives-restart (32s)
+[Passed] che-6-import-statement (22s)
+[Passed] che-8-transactions (1m 34s)
+7/7 Flows Passed in 6m 7s
+```
+
 ## Last results (CHE-10)
 
 Maestro 2.14.0, `emulator-5554` (Android emulator, not a real phone), dev-tools debug build of
