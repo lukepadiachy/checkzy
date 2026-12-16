@@ -1,4 +1,4 @@
-import { addDays, daysBetween, daysInMonth, isoDate, parseIsoDate, shiftMonth, weekday } from "./calendar";
+import { addDays, daysBetween, daysInMonth, isoDate, parseIsoDate, shiftMonth, toDayNumber, weekday } from "./calendar";
 import type { Money } from "./money";
 import type { PaydayCycle } from "./payday";
 import type { CategoryId, IsoDate } from "./transaction";
@@ -168,6 +168,8 @@ function present<T>(value: T | undefined): T {
 /** Same amount, same day, same merchant: one occurrence charged several times. */
 interface Occurrence {
   readonly date: IsoDate;
+  /** `date` as a day number, for comparisons. */
+  readonly day: number;
   readonly amountCents: number;
   readonly charges: readonly Charge[];
 }
@@ -200,7 +202,7 @@ function toOccurrences(charges: readonly Charge[]): Occurrence[] {
     .map((group) => {
       const sorted = [...group].sort((a, b) => a.id.localeCompare(b.id));
       const first = present(sorted[0]);
-      return { date: first.date, amountCents: -first.amount.cents, charges: sorted };
+      return { date: first.date, day: toDayNumber(first.date), amountCents: -first.amount.cents, charges: sorted };
     })
     .sort((a, b) => a.date.localeCompare(b.date) || a.amountCents - b.amountCents);
 }
@@ -213,21 +215,47 @@ function samePrice(a: number, b: number): boolean {
   return Math.abs(a - b) <= Math.max(STABLE_MIN_CENTS, Math.round(STABLE_SHARE * Math.max(a, b)));
 }
 
-/** How a charge on `date` fits the expected date, or null when it is too far off. */
-function fit(date: IsoDate, expected: IsoDate, cadence: Cadence): { drift: number; workingDayShift: boolean } | null {
-  const drift = Math.abs(daysBetween(expected, date));
-  const workingDayShift = drift > 0 && (date === workingDayOnOrAfter(expected) || date === workingDayOnOrBefore(expected));
+/** An expected date with its working-day neighbours, worked out once per period. */
+interface Slot {
+  readonly day: number;
+  readonly workingAfter: number;
+  readonly workingBefore: number;
+}
+
+/** Expected dates repeat across start points and merchants; computed once each (bounded, dates only). */
+const slotCache = new Map<string, Slot>();
+const SLOT_CACHE_LIMIT = 20_000;
+
+function slotFor(cadence: Cadence, base: IsoDate, anchorDay: number, period: number): Slot {
+  const key = `${cadence}|${base}|${String(anchorDay)}|${String(period)}`;
+  const known = slotCache.get(key);
+  if (known !== undefined) return known;
+  const expected = expectedDate(cadence, base, anchorDay, period);
+  const slot = {
+    day: toDayNumber(expected),
+    workingAfter: toDayNumber(workingDayOnOrAfter(expected)),
+    workingBefore: toDayNumber(workingDayOnOrBefore(expected)),
+  };
+  if (slotCache.size >= SLOT_CACHE_LIMIT) slotCache.clear();
+  slotCache.set(key, slot);
+  return slot;
+}
+
+/** How a charge on `day` fits the slot, or null when it is too far off. */
+function fit(day: number, slot: Slot, cadence: Cadence): { drift: number; workingDayShift: boolean } | null {
+  const drift = Math.abs(day - slot.day);
+  const workingDayShift = drift > 0 && (day === slot.workingAfter || day === slot.workingBefore);
   if (drift <= DAY_TOLERANCE[cadence] || workingDayShift) return { drift, workingDayShift };
   return null;
 }
 
-/** The index of the first occurrence dated on or after `date` (occurrences are sorted by date). */
-function firstOnOrAfter(occurrences: readonly Occurrence[], date: IsoDate): number {
+/** The index of the first occurrence on or after `day` (occurrences are sorted by date). */
+function firstOnOrAfter(occurrences: readonly Occurrence[], day: number): number {
   let low = 0;
   let high = occurrences.length;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if (present(occurrences[middle]).date < date) low = middle + 1;
+    if (present(occurrences[middle]).day < day) low = middle + 1;
     else high = middle;
   }
   return low;
@@ -236,24 +264,18 @@ function firstOnOrAfter(occurrences: readonly Occurrence[], date: IsoDate): numb
 /** Widest window a working-day shift can need (Easter: Thursday to Tuesday). */
 const SEARCH_MARGIN_DAYS = 6;
 
-function bestMatch(
-  occurrences: readonly Occurrence[],
-  expected: IsoDate,
-  cadence: Cadence,
-  before: IsoDate,
-  nextAmount: number,
-  used: ReadonlySet<Occurrence>,
-): Omit<Match, "period"> | null {
+function bestMatch(occurrences: readonly Occurrence[], slot: Slot, cadence: Cadence, next: Occurrence): Omit<Match, "period"> | null {
   const margin = DAY_TOLERANCE[cadence] + SEARCH_MARGIN_DAYS;
   let best: Omit<Match, "period"> | null = null;
-  for (let index = firstOnOrAfter(occurrences, addDays(expected, -margin)); index < occurrences.length; index += 1) {
+  for (let index = firstOnOrAfter(occurrences, slot.day - margin); index < occurrences.length; index += 1) {
     const occurrence = present(occurrences[index]);
-    if (occurrence.date > addDays(expected, margin) || occurrence.date >= before) break;
-    if (used.has(occurrence) || !sameThing(occurrence.amountCents, nextAmount)) continue;
-    const fitted = fit(occurrence.date, expected, cadence);
+    // Only strictly older charges: each occurrence is used once, newest to oldest.
+    if (occurrence.day > slot.day + margin || occurrence.day >= next.day) break;
+    if (!sameThing(occurrence.amountCents, next.amountCents)) continue;
+    const fitted = fit(occurrence.day, slot, cadence);
     if (fitted === null) continue;
-    const gap = Math.abs(occurrence.amountCents - nextAmount);
-    const bestGap = best === null ? Infinity : Math.abs(best.occurrence.amountCents - nextAmount);
+    const gap = Math.abs(occurrence.amountCents - next.amountCents);
+    const bestGap = best === null ? Infinity : Math.abs(best.occurrence.amountCents - next.amountCents);
     if (best === null || gap < bestGap || (gap === bestGap && fitted.drift < best.drift)) {
       best = { occurrence, ...fitted };
     }
@@ -272,17 +294,15 @@ function nearestSlot(cadence: Cadence, date: IsoDate, anchorDay: number): IsoDat
 
 function walkBack(occurrences: readonly Occurrence[], start: Occurrence, cadence: Cadence, anchorDay: number): Chain {
   const base = nearestSlot(cadence, start.date, anchorDay);
-  const startFit = fit(start.date, base, cadence) ?? { drift: 0, workingDayShift: false };
+  const startFit = fit(start.day, slotFor(cadence, base, anchorDay, 0), cadence) ?? { drift: 0, workingDayShift: false };
   const matches: Match[] = [{ occurrence: start, period: 0, ...startFit }];
-  const used = new Set<Occurrence>([start]);
-  const earliest = present(occurrences[0]);
+  const earliest = present(occurrences[0]).day - (DAY_TOLERANCE[cadence] + SEARCH_MARGIN_DAYS);
   let missedInARow = 0;
   let skipped = 0;
   for (let period = -1; ; period -= 1) {
-    const expected = expectedDate(cadence, base, anchorDay, period);
-    if (daysBetween(earliest.date, expected) < -(DAY_TOLERANCE[cadence] + SEARCH_MARGIN_DAYS)) break;
-    const oldest = present(matches[0]);
-    const found = bestMatch(occurrences, expected, cadence, oldest.occurrence.date, oldest.occurrence.amountCents, used);
+    const slot = slotFor(cadence, base, anchorDay, period);
+    if (slot.day < earliest) break;
+    const found = bestMatch(occurrences, slot, cadence, present(matches[0]).occurrence);
     if (found === null) {
       missedInARow += 1;
       if (missedInARow > MAX_SKIPPED_IN_A_ROW) break;
@@ -290,7 +310,6 @@ function walkBack(occurrences: readonly Occurrence[], start: Occurrence, cadence
     }
     skipped += missedInARow;
     missedInARow = 0;
-    used.add(found.occurrence);
     matches.unshift({ ...found, period });
   }
   return { cadence, anchorDay, base, matches, skipped };
@@ -336,29 +355,59 @@ function markerOf(matches: readonly Match[]): RecurringMarker | null {
   return null;
 }
 
+/** One merchant's occurrences with running charge counts, so "charges in a span" is two binary searches. */
+interface MerchantCharges {
+  readonly occurrences: readonly Occurrence[];
+  /** chargesBefore[i] is the number of charges in occurrences[0..i). */
+  readonly chargesBefore: readonly number[];
+}
+
+function withCounts(occurrences: readonly Occurrence[]): MerchantCharges {
+  const chargesBefore = [0];
+  for (const occurrence of occurrences) chargesBefore.push(present(chargesBefore[chargesBefore.length - 1]) + occurrence.charges.length);
+  return { occurrences, chargesBefore };
+}
+
+function chargesBetween({ occurrences, chargesBefore }: MerchantCharges, from: number, to: number): number {
+  return present(chargesBefore[firstOnOrAfter(occurrences, to + 1)]) - present(chargesBefore[firstOnOrAfter(occurrences, from)]);
+}
+
 /** Rule 4 and 5: enough occurrences, and an unmarked series must dominate its merchant's charges. */
-function holds(chain: Chain, occurrences: readonly Occurrence[], marker: RecurringMarker | null): boolean {
+function holds(chain: Chain, merchant: MerchantCharges, marker: RecurringMarker | null): boolean {
   const { matches, cadence } = chain;
   const minimum = marker !== null && cadence === "monthly" ? MIN_MARKED_OCCURRENCES : MIN_OCCURRENCES[cadence];
   if (matches.length < minimum) return false;
   if (marker !== null) return true;
   if (priceChanges(matches).length > MAX_UNMARKED_PRICE_CHANGES) return false;
-  const from = present(matches[0]).occurrence.date;
-  const to = present(matches[matches.length - 1]).occurrence.date;
-  const inSpan = occurrences.filter((occurrence) => occurrence.date >= from && occurrence.date <= to);
-  const allCharges = inSpan.reduce((total, occurrence) => total + occurrence.charges.length, 0);
-  return chargeCount(matches) >= MIN_SHARE * allCharges;
+  const inSpan = chargesBetween(merchant, present(matches[0]).occurrence.day, present(matches[matches.length - 1]).occurrence.day);
+  return chargeCount(matches) >= MIN_SHARE * inSpan;
+}
+
+/** Longest period in days, for the busy-merchant check. */
+const PERIOD_DAYS: Readonly<Record<Cadence, number>> = { weekly: 7, monthly: 31, yearly: 366 };
+
+/** An unmarked start whose shortest possible series window holds over twice the charges a series could have there cannot meet MIN_SHARE: skip it (Checkers). */
+function tooBusy(merchant: MerchantCharges, start: Occurrence, cadence: Cadence, mostPerDay: number): boolean {
+  const window = PERIOD_DAYS[cadence] * (MIN_OCCURRENCES[cadence] - 1) + DAY_TOLERANCE[cadence];
+  return chargesBetween(merchant, start.day - window, start.day) > (MIN_OCCURRENCES[cadence] * mostPerDay) / MIN_SHARE;
 }
 
 function findChain(occurrences: readonly Occurrence[]): { chain: Chain; marker: RecurringMarker | null } | null {
+  const merchant = withCounts(occurrences);
+  const marked = occurrences.some((occurrence) => occurrence.charges.some((charge) => recurringMarker(charge.description) !== null));
+  const mostPerDay = Math.max(...occurrences.map((occurrence) => occurrence.charges.length));
+  // A start already inside an earlier chain of the same cadence would walk the same path again.
+  const covered: Record<Cadence, Set<Occurrence>> = { weekly: new Set(), monthly: new Set(), yearly: new Set() };
   for (let index = occurrences.length - 1; index >= 0; index -= 1) {
     const start = present(occurrences[index]);
     for (const cadence of CADENCES) {
+      if (covered[cadence].has(start) || (!marked && tooBusy(merchant, start, cadence, mostPerDay))) continue;
       const chain = chainFrom(occurrences, start, cadence);
+      for (const match of chain.matches) covered[cadence].add(match.occurrence);
       const marker = markerOf(chain.matches);
       // A lone marked charge is a monthly candidate only; weekly and yearly need real repeats.
       if (cadence !== "monthly" && chain.matches.length < MIN_OCCURRENCES[cadence]) continue;
-      if (holds(chain, occurrences, marker)) return { chain, marker };
+      if (holds(chain, merchant, marker)) return { chain, marker };
     }
   }
   return null;

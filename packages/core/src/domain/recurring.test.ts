@@ -130,6 +130,12 @@ describe("DetectRecurring: one-off purchases", () => {
     expect(detectRecurring([...shops, ...groceries()], OPTIONS)).toEqual([]);
   });
 
+  it("a marked subscription at a shop you also visit every few days is still found", () => {
+    const xtra = monthlyDates(9, JUL_TO_DEC, 2026, false).map((date) => charge(date, 3_900, "checkers", "Recurring Card Purchase: Checkers Xtra Savings Plus (Card 0000)"));
+    const found = find(detectRecurring([...groceries(), ...xtra], OPTIONS), "checkers");
+    expect(found.occurrences.map((item) => item.amountCents)).toEqual(Array(6).fill(3_900));
+  });
+
   it("two unmarked charges are not enough", () => {
     const rows = monthlyDates(18, [10, 11], 2026, false).map((date) => charge(date, 19_900, "netflix", "Card Purchase: Netflix.Com (Card 0000)"));
     expect(detectRecurring(rows, OPTIONS)).toEqual([]);

@@ -50,7 +50,8 @@ export function parseIsoDate(date: IsoDate): CalendarDate {
   return { year, month, day };
 }
 
-function toDayNumber(date: IsoDate): number {
+/** Days since 1 Jan 1970 for a calendar date: cheap to compare in hot loops. */
+export function toDayNumber(date: IsoDate): number {
   const { year, month, day } = parseIsoDate(date);
   return Date.UTC(year, month - 1, day) / MS_PER_DAY;
 }
