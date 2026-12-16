@@ -64,6 +64,11 @@ export function addDays(date: IsoDate, days: number): IsoDate {
   return fromDayNumber(toDayNumber(date) + days);
 }
 
+/** Whole days from `from` to `to` (negative when `to` is earlier). */
+export function daysBetween(from: IsoDate, to: IsoDate): number {
+  return toDayNumber(to) - toDayNumber(from);
+}
+
 export function weekday(date: IsoDate): Weekday {
   return new Date(toDayNumber(date) * MS_PER_DAY).getUTCDay() as Weekday;
 }

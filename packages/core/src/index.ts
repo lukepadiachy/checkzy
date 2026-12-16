@@ -15,12 +15,13 @@ export type {
   StatementTotals,
 } from "./domain/statement-import";
 export type { CategoryId, IsoDate, RawTransaction, Transaction } from "./domain/transaction";
-export { addDays, daysInMonth, isLeapYear, isoDate, localIsoDate, parseIsoDate, weekday } from "./domain/calendar";
+export { addDays, daysBetween, daysInMonth, isLeapYear, isoDate, localIsoDate, parseIsoDate, weekday } from "./domain/calendar";
 export type { CalendarDate, Weekday } from "./domain/calendar";
 export { easterSunday, isSaPublicHoliday, saPublicHolidays } from "./domain/sa-public-holidays";
 export type { PublicHoliday } from "./domain/sa-public-holidays";
 export {
   cycleFor,
+  daysToPayday,
   DEFAULT_PAYDAY_DAY,
   DEFAULT_PAYDAY_RULE,
   dayOfMonthRule,
@@ -29,6 +30,7 @@ export {
   LAST_DAY_OF_MONTH,
   LAST_WORKING_DAY,
   paydayInMonth,
+  previousCycle,
 } from "./domain/payday";
 export type { PaydayCycle, PaydayRule } from "./domain/payday";
 export {
@@ -48,3 +50,12 @@ export {
 } from "./use-cases/import-statement";
 export type { ImportStatementDeps } from "./use-cases/import-statement";
 export type * from "./ports";
+export { BANK_FEES_CATEGORY, feeCents, incomeCents, isFee, isIncome, isSpending, spentCents } from "./domain/money-flow";
+export { safeToSpend } from "./domain/safe-to-spend";
+export type { SafeToSpend } from "./domain/safe-to-spend";
+export { OTHER_CATEGORY, spendChange, spendingBreakdown, TOP_CATEGORY_COUNT } from "./domain/spending-breakdown";
+export type { CategorySpend, SpendChange, SpendingBreakdown } from "./domain/spending-breakdown";
+export { TOP_MERCHANT_COUNT, topMerchants } from "./domain/top-merchants";
+export type { MerchantSpend } from "./domain/top-merchants";
+export { computeCycleSummary, FEE_HISTORY_CYCLES } from "./use-cases/compute-cycle-summary";
+export type { ComputeCycleSummaryDeps, CycleFees, CycleSummary, HomeSummary } from "./use-cases/compute-cycle-summary";
