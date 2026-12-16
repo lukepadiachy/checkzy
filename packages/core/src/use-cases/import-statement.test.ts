@@ -244,7 +244,7 @@ describe("importing a statement", () => {
     expect(JSON.stringify([...store.statements.values(), ...store.transactions.values()])).not.toContain("0000000001");
   });
 
-  it("reports the four steps in order", async () => {
+  it("reports the four steps in order, then saving", async () => {
     const { importer } = setup({ q3: statementOf(THREE_MONTHS) });
     const steps: ImportProgress["step"][] = [];
 
@@ -255,7 +255,7 @@ describe("importing a statement", () => {
       },
     });
 
-    expect(steps).toEqual(["reading", "finding", "categorising", "subscriptions"]);
+    expect(steps).toEqual(["reading", "finding", "categorising", "subscriptions", "saving"]);
   });
 });
 
@@ -324,6 +324,45 @@ describe("cancelling", () => {
     expect(error.code).toBe("cancelled");
     expect(store.transactions.size).toBe(0);
     expect(store.statements.size).toBe(0);
+  });
+
+  it("after saving starts is ignored: the statement is saved and the result returned", async () => {
+    const { importer, store } = setup({ q3: statementOf(THREE_MONTHS) });
+    const controller = cancelSwitch();
+    const saveImport = store.repository.saveImport.bind(store.repository);
+    store.repository.saveImport = (statement, items) => {
+      controller.abort();
+      return saveImport(statement, items);
+    };
+
+    const summary = await importer.importStatement({ bytes: pdfBytes("q3"), signal: controller.signal });
+
+    expect(controller.signal.aborted).toBe(true);
+    expect(summary.transactionCount).toBe(THREE_MONTHS.length);
+    expect(store.statements.size).toBe(1);
+    expect(store.transactions.size).toBe(THREE_MONTHS.length);
+  });
+
+  it("just before saving saves nothing", async () => {
+    const { importer, store } = setup({ q3: statementOf(THREE_MONTHS) });
+    const controller = cancelSwitch();
+    const steps: ImportProgress["step"][] = [];
+
+    const error = await importError(
+      importer.importStatement({
+        bytes: pdfBytes("q3"),
+        signal: controller.signal,
+        onProgress: (progress) => {
+          steps.push(progress.step);
+          if (progress.step === "subscriptions") controller.abort();
+        },
+      }),
+    );
+
+    expect(error.code).toBe("cancelled");
+    expect(steps).not.toContain("saving");
+    expect(store.statements.size).toBe(0);
+    expect(store.transactions.size).toBe(0);
   });
 
   it("before it starts reads nothing", async () => {

@@ -80,7 +80,9 @@ export type ImportProgress =
   | { readonly step: "reading"; readonly pagesRead: number; readonly pageCount: number | null }
   | { readonly step: "finding"; readonly pageCount: number; readonly bankName: string }
   | { readonly step: "categorising"; readonly done: number; readonly total: number; readonly found: number }
-  | { readonly step: "subscriptions"; readonly found: number };
+  | { readonly step: "subscriptions"; readonly found: number }
+  /** Last event: the save has started and the import can no longer be cancelled. */
+  | { readonly step: "saving" };
 
 /** Why an import stopped: a stable code picks the screen; `message` is never shown and never holds statement text. */
 export type ImportErrorCode =

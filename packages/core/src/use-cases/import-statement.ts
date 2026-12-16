@@ -41,7 +41,7 @@ export interface ImportStatementDeps {
   readonly clock: Clock;
 }
 
-/** Read, parse, check totals, skip duplicates, categorise, then save once: Cancel or any failure saves nothing. */
+/** Read, parse, check totals, skip duplicates, categorise, then save once: Cancel before "saving" or any failure saves nothing; from "saving" on, Cancel is ignored. */
 export function createStatementImporter(deps: ImportStatementDeps): StatementImporter {
   return { importStatement: (request) => importStatement(deps, request) };
 }
@@ -102,6 +102,7 @@ async function importStatement(deps: ImportStatementDeps, request: ImportRequest
   // Checking for subscriptions (06 Importing, step 4) arrives with DetectRecurring in CHE-9.
   report({ step: "subscriptions", found: 0 });
   throwIfCancelled(signal);
+  report({ step: "saving" });
 
   await deps.statements.saveImport(statement, transactions);
   return {

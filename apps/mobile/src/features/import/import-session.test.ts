@@ -91,6 +91,56 @@ describe("import session", () => {
     expect(session.getState()).toEqual({ status: "idle" });
   });
 
+  it("Cancel while saving keeps the import, and its result still shows", async () => {
+    const { importer, calls } = scriptedImporter();
+    const session = createImportSession(importer);
+    session.start(file());
+    await flush();
+    calls[0]?.request.onProgress?.({ step: "saving" });
+
+    session.reset();
+    expect(session.getState()).toMatchObject({ status: "running", progress: { saving: true } });
+    expect(calls[0]?.request.signal?.aborted).toBe(false);
+
+    calls[0]?.resolve(SUMMARY);
+    await flush();
+    expect(session.getState()).toMatchObject({ status: "done", summary: SUMMARY });
+  });
+
+  it("a save that fails after Cancel still shows the problem", async () => {
+    const { importer, calls } = scriptedImporter();
+    const session = createImportSession(importer);
+    session.start(file());
+    await flush();
+    calls[0]?.request.onProgress?.({ step: "saving" });
+
+    session.reset();
+    calls[0]?.reject(new Error("disk full"));
+    await flush();
+
+    expect(session.getState()).toMatchObject({ status: "problem", reason: "failed" });
+  });
+
+  it("a new file or a problem cannot replace an import that is saving", async () => {
+    const { importer, calls } = scriptedImporter();
+    const session = createImportSession(importer);
+    session.start(file());
+    await flush();
+    calls[0]?.request.onProgress?.({ step: "saving" });
+
+    session.start({ ...file(), name: "second.pdf" });
+    session.showProblem("unsupported");
+    await flush();
+    expect(calls).toHaveLength(1);
+
+    calls[0]?.resolve(SUMMARY);
+    await flush();
+    expect(session.getState()).toMatchObject({ status: "done", file: { name: "statement.pdf" } });
+
+    session.reset();
+    expect(session.getState()).toEqual({ status: "idle" });
+  });
+
   it("a new file replaces one still importing", async () => {
     const { importer, calls } = scriptedImporter();
     const session = createImportSession(importer);
@@ -145,7 +195,7 @@ describe("import session", () => {
 });
 
 describe("progress", () => {
-  const start: ProgressView = { step: "reading", percent: 0, pageCount: null, bankName: null, found: null, categorised: 0 };
+  const start: ProgressView = { step: "reading", percent: 0, pageCount: null, bankName: null, found: null, categorised: 0, saving: false };
 
   it("moves through the four steps and only forwards", () => {
     let view = nextProgress(start, { step: "reading", pagesRead: 2, pageCount: 4 });
@@ -155,6 +205,8 @@ describe("progress", () => {
     view = nextProgress(view, { step: "categorising", done: 50, total: 100, found: 100 });
     expect(view).toMatchObject({ step: "categorising", percent: 73, found: 100, categorised: 50 });
     view = nextProgress(view, { step: "subscriptions", found: 0 });
-    expect(view).toMatchObject({ step: "subscriptions", percent: 97 });
+    expect(view).toMatchObject({ step: "subscriptions", percent: 97, saving: false });
+    view = nextProgress(view, { step: "saving" });
+    expect(view).toMatchObject({ step: "subscriptions", percent: 99, saving: true });
   });
 });

@@ -25,7 +25,8 @@ function detail(step: ImportStep, progress: ProgressView, status: Step["status"]
     case "categorising":
       return `${String(progress.categorised)} of ${String(progress.found ?? 0)}`;
     case "subscriptions":
-      return status === "current" ? "Arrives in a later update" : "Done";
+      if (status !== "current") return "Done";
+      return progress.saving ? "Saving your transactions" : "Arrives in a later update";
     default: {
       const unhandled: never = step;
       throw new Error(`Unhandled step: ${String(unhandled)}`);
@@ -41,7 +42,7 @@ function toSteps(progress: ProgressView): Step[] {
   });
 }
 
-/** 06 Importing: the four steps, a progress bar and Cancel (saves nothing). */
+/** 06 Importing: the four steps, a progress bar and Cancel (saves nothing; disabled once saving starts). */
 export function ImportingScreen({ file, progress, onCancel }: { file: FileInfo; progress: ProgressView; onCancel: () => void }) {
   const current = STEPS.find((step) => step.id === progress.step)?.label ?? "";
   return (
@@ -84,7 +85,7 @@ export function ImportingScreen({ file, progress, onCancel }: { file: FileInfo; 
       </div>
 
       <div className="mt-auto px-2 pb-8">
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" onClick={onCancel} disabled={progress.saving}>
           Cancel
         </Button>
       </div>

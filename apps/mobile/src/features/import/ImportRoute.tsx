@@ -38,7 +38,7 @@ export function ImportRoute() {
     if (saved !== null) void queryClient.invalidateQueries();
   }, [saved, queryClient]);
 
-  // Leaving /import (e.g. to the uncategorised list) forgets a finished import, so coming back starts fresh.
+  // Leaving /import (e.g. to the uncategorised list) forgets a finished import, so coming back starts fresh; a running (or saving) one is kept.
   useEffect(
     () => () => {
       if (session.getState().status !== "running") session.reset();
@@ -46,8 +46,9 @@ export function ImportRoute() {
     [session],
   );
 
-  // Android back: Cancel while importing, back to 05 from a prompt or problem, Home from the result.
+  // Android back: Cancel while importing (nothing once saving), back to 05 from a prompt or problem, Home from the result.
   useBackHandler(state.status !== "idle", () => {
+    if (state.status === "running" && state.progress.saving) return;
     if (state.status === "done") goHome();
     else session.reset();
   });
