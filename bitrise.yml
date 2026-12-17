@@ -1,9 +1,12 @@
 # Checkzy release pipeline (docs/architecture.md D16). Bitrise is release-only:
 # a push to main builds a signed AAB and ships it to the Play internal track.
 # PR checks (validate/web/android) run on GitHub Actions: .github/workflows/pr.yml.
-# Before the first run, confirm the stack ID and step versions in the Bitrise
-# editor, and add the upload keystore (Code Signing) and the Play service
-# account (BITRISEIO_GOOGLE_PLAY_SERVICE_ACCOUNT_URL). Never commit either.
+# Secrets live only in Bitrise (Project settings > Code signing & files), never here:
+# - Android keystore: the upload keystore (alias checkzy-upload); the sign-apk step reads
+#   BITRISEIO_ANDROID_KEYSTORE_URL / _PASSWORD / _ALIAS / _PRIVATE_KEY_PASSWORD.
+# - Generic file GOOGLE_PLAY_SERVICE_ACCOUNT: the bitrise-play-publisher JSON key
+#   (BITRISEIO_GOOGLE_PLAY_SERVICE_ACCOUNT_URL), allowed to release to testing tracks only.
+# Play versionCode = Bitrise build number (versionCode 1 was the manual first upload).
 format_version: "13"
 default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
 project_type: other   # React web app wrapped with Capacitor
@@ -17,7 +20,7 @@ app:
 meta:
   bitrise.io:
     stack: ubuntu-noble-24.04-bitrise-2025-android   # confirm the current Android stack ID
-    machine_type_id: standard
+    machine_type_id: g2.linux.medium   # 4 vCPU / 16 GB ("standard" is no longer a valid ID)
 
 trigger_map:
   - push_branch: main
