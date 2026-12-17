@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeBadge, merchantInitials, recurringFlags, timesPaid, whereItWentSummary } from "./home-text";
+import { changeBadge, merchantInitials, recurringFlags, statementEndsText, timesPaid, whereItWentSummary } from "./home-text";
 
 describe("changeBadge", () => {
   it.each([
@@ -54,5 +54,15 @@ describe("recurringFlags", () => {
     const summary = { count: 4, monthlyTotal: { cents: 221_398 }, yearlyTotal: { cents: 2_656_776 }, wentUp: 1, possibleDuplicates: 1, newCount: 1 };
     expect(recurringFlags(summary)).toBe("1 went up · 1 possible duplicate · 1 new");
     expect(recurringFlags({ ...summary, wentUp: 0, possibleDuplicates: 2, newCount: 0 })).toBe("2 possible duplicates");
+  });
+});
+
+describe("statementEndsText", () => {
+  it("names the day and month in the same year", () => {
+    expect(statementEndsText("2026-11-30", "2026-12-16")).toBe("Your statement ends 30 Nov.");
+  });
+
+  it("adds the year when the statement is from another year", () => {
+    expect(statementEndsText("2025-12-31", "2026-01-15")).toBe("Your statement ends 31 Dec 2025.");
   });
 });

@@ -1,4 +1,5 @@
-import type { CategoryId, RecurringSummary, SpendChange, SpendingBreakdown } from "@checkzy/core";
+import type { CategoryId, IsoDate, RecurringSummary, SpendChange, SpendingBreakdown } from "@checkzy/core";
+import { formatDayMonth } from "@checkzy/ui";
 import { findCategory } from "../transactions/categories";
 
 /** A category's name on Home; spending with no category yet is "Needs a category". */
@@ -33,6 +34,13 @@ export function whereItWentSummary(breakdown: SpendingBreakdown): string | null 
   if (largest === undefined || breakdown.biggestSharePercent === null) return null;
   const biggest = `${categoryLabel(largest.categoryId)} is your biggest category at ${breakdown.biggestSharePercent}%.`;
   return breakdown.grewMost === null ? biggest : `${biggest} ${categoryLabel(breakdown.grewMost.categoryId)} grew the most.`;
+}
+
+/** "Your statement ends 30 Nov.", with the year when it is not this year ("30 Nov 2025"). */
+export function statementEndsText(end: IsoDate, today: IsoDate): string {
+  const year = end.slice(0, 4);
+  const date = year === today.slice(0, 4) ? formatDayMonth(end) : `${formatDayMonth(end)} ${year}`;
+  return `Your statement ends ${date}.`;
 }
 
 /** Two letters for the merchant tile: "Checkers" is "Ch", "Uber Eats" is "Ue". */

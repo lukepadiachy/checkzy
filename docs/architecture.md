@@ -172,6 +172,21 @@ Code: `packages/core/src/domain/recurring.ts` (detection) and `subscriptions.ts`
 | Reminder | 2 days before the next charge at 09:00 phone time (1 Jan reminds on 30 Dec), inexact (`setAndAllowWhileIdle`): no exact-alarm permission. Rescheduled at start-up, after each import and on every toggle, cancel, ignore or restore. |
 | Known limit | One series per merchant: two different debit orders from the same company show as one (the one that fits the newest charge). |
 
+### Old-statement hint on Home (CHE-14)
+
+Code: `packages/core/src/domain/statement-freshness.ts`, used by `computeCycleSummary` (`CycleSummary.staleStatementEnd`).
+
+| Case | Hint |
+|---|---|
+| Newest imported statement (largest `periodEnd` from `StatementRepository.list()`) ends more than 1 day before today | "Your statement ends 30 Nov. Import a newer one for this cycle's full picture." with Import statement |
+| It ends today or yesterday (banks often only offer statements up to yesterday) | None |
+| Rows but no statement (developer-tools samples) | None: there is no statement date to judge by |
+| No transactions (empty Home) | None: the empty state already asks for an import |
+| A statement from another year | The year is added ("31 Dec 2025") |
+
+It is part of Home's summary query, so it follows the same refreshes: a new day (`useToday`, resume and midnight) and
+every import, statement delete or restore (`invalidateQueries` with `refetchType: "all"`).
+
 ### Backup, restore and delete (CHE-10)
 
 **Backup file format, v1** (`packages/core/src/domain/backup-file.ts`, `backup-data.ts`, `use-cases/backup.ts`). One binary file, `checkzy-backup-YYYY-MM-DD.checkzy`:

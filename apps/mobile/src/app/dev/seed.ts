@@ -3,11 +3,13 @@ import {
   type Clock,
   type PaydayRule,
   type SettingsRepository,
+  type StatementRepository,
   type SubscriptionStateRepository,
   type Transaction,
   type TransactionRepository,
 } from "@checkzy/core";
 import { homeSampleTransactions } from "./home-sample";
+import { statementEndingToday } from "./statement-sample";
 import { SUBSCRIPTIONS_SAMPLE_STATES, subscriptionsSampleTransactions } from "./subscriptions-sample";
 import { generateHistory, readableSampleTransactions } from "./sample-data";
 import { longListTransactions, transactionsSampleTransactions } from "./transactions-sample";
@@ -17,7 +19,7 @@ export type SeedTarget = { readonly transactions: TransactionRepository; readonl
 /** Settings the developer tools write, so a restart shows the settings table survives too. */
 export const DEV_SETTING_KEYS = { dataset: "dev.sampleData", seededAt: "dev.seededAt" } as const;
 
-export type Dataset = "readable" | "history-5y" | "home" | "home-over-budget" | "transactions" | "long-list-5k" | "subscriptions";
+export type Dataset = "readable" | "history-5y" | "home" | "home-over-budget" | "transactions" | "long-list-5k" | "subscriptions" | "statement-today";
 
 /** Rows per saveAll call: keeps each bridge message a few hundred KB. */
 export const SEED_BATCH_SIZE = 5_000;
@@ -79,4 +81,17 @@ export async function loadSubscriptionsSample(
   await target.subscriptionStates.deleteAll();
   for (const state of SUBSCRIPTIONS_SAMPLE_STATES) await target.subscriptionStates.save(state);
   return count;
+}
+
+/** Adds (keeps everything else) a synthetic statement ending today, as if a newer one was imported (CHE-14). */
+export async function loadStatementEndingToday(
+  target: SeedTarget & { readonly statements: StatementRepository },
+  clock: Clock,
+): Promise<number> {
+  const now = clock.now();
+  const { statement, transactions } = statementEndingToday(localIsoDate(now), now);
+  await target.statements.saveImport(statement, transactions);
+  await target.settings.set(DEV_SETTING_KEYS.dataset, "statement-today");
+  await target.settings.set(DEV_SETTING_KEYS.seededAt, now.toISOString());
+  return transactions.length;
 }

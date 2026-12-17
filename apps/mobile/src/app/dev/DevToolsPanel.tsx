@@ -12,6 +12,7 @@ import {
   loadHomeSample,
   loadLongList,
   loadReadableSample,
+  loadStatementEndingToday,
   loadSubscriptionsSample,
   loadTransactionsSample,
 } from "./seed";
@@ -97,6 +98,12 @@ export function DevToolsPanel() {
     act(overBudget ? "Load Home over budget" : "Load Home sample", async () => {
       const count = await loadHomeSample(container, container.clock, payday ?? DEFAULT_PAYDAY_RULE, overBudget);
       return `Loaded ${count} Home sample rows${overBudget ? " (over budget)" : ""}`;
+    });
+
+  const loadStatementToday = () =>
+    act("Load sample statement ending today", async () => {
+      const count = await loadStatementEndingToday(container, container.clock);
+      return `Loaded a sample statement ending today (${String(count)} rows)`;
     });
 
   const loadTransactions = () =>
@@ -230,6 +237,10 @@ export function DevToolsPanel() {
       </Button>
       <Button variant="secondary" disabled={busy !== null} onClick={() => void timeQueries()}>
         Time queries
+      </Button>
+      {/* Last, so the buttons other flows centre on keep the status line above them on screen. */}
+      <Button variant="secondary" disabled={busy !== null} onClick={() => void loadStatementToday()}>
+        Load sample statement ending today
       </Button>
       <PerfEntries />
       {timings.length > 0 ? (

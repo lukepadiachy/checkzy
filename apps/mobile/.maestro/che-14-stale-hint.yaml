@@ -1,0 +1,55 @@
+# CHE-14 main journey with SYNTHETIC data: import the 3-month fake (ends 30 Nov 2026, before the device's date) ->
+# Home shows "Your statement ends 30 Nov." -> the hint's "Import statement" opens Import -> back ->
+# Developer tools "Load sample statement ending today" -> Home without the hint (no restart).
+# Precondition: the synthetic fixture is in the emulator's Downloads and the device date is after 1 Dec 2026:
+#   adb -s emulator-5554 push packages/statement-parsers/fixtures/capitec-3-month.fake.pdf /sdcard/Download/
+# Needs a build with developer tools: VITE_CHECKZY_DEV_TOOLS=true pnpm android:build
+#   maestro --device emulator-5554 test apps/mobile/.maestro/che-14-stale-hint.yaml
+appId: za.co.checkzy.app
+---
+- launchApp:
+    clearState: true
+- tapOn: "Get started"
+- tapOn: "Sounds good"
+- tapOn: "Continue"
+- tapOn: "Skip for now"
+- tapOn: "Import statement"
+- tapOn: "Browse files"
+- tapOn: "capitec-3-month.fake.pdf"
+- extendedWaitUntil:
+    visible: "Sharp, all imported."
+    timeout: 15000
+- tapOn: "Go to Home"
+- extendedWaitUntil:
+    visible: "Safe to spend"
+    timeout: 10000
+
+# The hint sits above the hero card.
+- assertVisible: "Your statement ends 30 Nov."
+- assertVisible: "Import a newer one for this cycle's full picture."
+# The hint's button has visible text; the header's upload button is the same name, so tap the one below the hint.
+- tapOn:
+    text: "Import statement"
+    below: "Import a newer one for this cycle's full picture."
+- assertVisible: "Browse files"
+- back
+- extendedWaitUntil:
+    visible: "Your statement ends 30 Nov."
+    timeout: 10000
+
+# A newer statement (synthetic, ending today) arrives: the hint goes without a restart.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Load sample statement ending today"
+    centerElement: true
+- tapOn: "Load sample statement ending today"
+# The result shows above the buttons; this one is last, so scroll back up to it.
+- scrollUntilVisible:
+    element: "Loaded a sample statement ending today.*"
+    direction: UP
+    timeout: 10000
+- tapOn: "Home"
+- extendedWaitUntil:
+    visible: "Safe to spend"
+    timeout: 10000
+- assertNotVisible: "Your statement ends.*"
