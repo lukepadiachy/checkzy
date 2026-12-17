@@ -88,8 +88,10 @@ appId: za.co.checkzy.app
     element: "Load 5,000 rows"
     centerElement: true
 - tapOn: "Load 5,000 rows"
-- extendedWaitUntil:
-    visible: "Loaded 5000 rows"
+# The result shows above the buttons, off-screen once the panel scrolls to its end: scroll back up to it.
+- scrollUntilVisible:
+    element: "Loaded 5000 rows"
+    direction: UP
     timeout: 30000
 - tapOn: "Transactions"
 - repeat:

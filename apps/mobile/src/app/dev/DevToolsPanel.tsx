@@ -217,9 +217,6 @@ export function DevToolsPanel() {
       <Button variant="secondary" disabled={busy !== null} onClick={() => void loadHome(true)}>
         Load Home sample (over budget)
       </Button>
-      <Button variant="secondary" disabled={busy !== null} onClick={() => void loadStatementToday()}>
-        Load sample statement ending today
-      </Button>
       <Button variant="secondary" disabled={busy !== null} onClick={() => void loadTransactions()}>
         Load Transactions sample
       </Button>
@@ -240,6 +237,10 @@ export function DevToolsPanel() {
       </Button>
       <Button variant="secondary" disabled={busy !== null} onClick={() => void timeQueries()}>
         Time queries
+      </Button>
+      {/* Last, so the buttons other flows centre on keep the status line above them on screen. */}
+      <Button variant="secondary" disabled={busy !== null} onClick={() => void loadStatementToday()}>
+        Load sample statement ending today
       </Button>
       <PerfEntries />
       {timings.length > 0 ? (

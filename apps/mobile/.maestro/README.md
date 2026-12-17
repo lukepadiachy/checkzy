@@ -12,6 +12,7 @@ Android accessibility, so selectors are visible text and accessibility labels.
 | `che-8-transactions.yaml` | Search, Needs a category, change and apply to all, 5,000-row fling | Developer tools "Load Transactions sample" |
 | `che-9-subscriptions.yaml` | Import, debit-order card, cancel and restore, reminder permission | `capitec-3-month.fake.pdf` in Downloads |
 | `che-10-settings.yaml` | Payday 25th to 1st, back up through the system Save dialog, Delete all data (Cancel, Back up first, Delete everything), relaunch, restore (wrong then right passphrase), 30-day reminder, delete the statement | `capitec-3-month.fake.pdf` in Downloads; developer tools (backdates the last backup) |
+| `che-14-stale-hint.yaml` | Import the 3-month fake (ends 30 Nov), Home shows "Your statement ends 30 Nov.", its Import statement opens Import, a synthetic statement ending today removes the hint | `capitec-3-month.fake.pdf` in Downloads (device date after 1 Dec 2026); developer tools "Load sample statement ending today" |
 
 Every flow starts with `launchApp: clearState: true` and onboards itself, so the flows run in any order and
 alone. Only synthetic `*.fake.pdf` fixtures go on the emulator: never push a real statement.
@@ -24,11 +25,11 @@ more than one is attached).
 ```sh
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home   # or $(/usr/libexec/java_home -v 21)
 
-# 1. A debug build with the developer tools (che-4, che-7 and che-8 load fake data from Settings).
+# 1. A debug build with the developer tools (che-4, che-7, che-8 and che-14 load fake data from Settings).
 VITE_CHECKZY_DEV_TOOLS=true pnpm android:build
 adb -s emulator-5554 install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 
-# 2. The synthetic statement for che-6 and che-9 (once per emulator; clearState does not remove it).
+# 2. The synthetic statement for che-6, che-9, che-10 and che-14 (once per emulator; clearState does not remove it).
 adb -s emulator-5554 push packages/statement-parsers/fixtures/capitec-3-month.fake.pdf /sdcard/Download/
 
 # 3. Every flow, or one of them.
