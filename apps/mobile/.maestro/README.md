@@ -53,6 +53,27 @@ Failures leave a screenshot and the screen hierarchy under `~/.maestro/tests/<ti
 - Regexes match the whole text node. A row such as Settings > Payday is one node ("Payday" + value), so
   match it as `"Payday.*25th of the month"`.
 
+## Last results (CHE-14)
+
+Maestro 2.14.0, `emulator-5554`, dev-tools debug build of `feat/che-14-stale-statement-hint`, 17 Dec 2026, light mode,
+starting with only `capitec-3-month.fake.pdf` in Downloads:
+
+```text
+[Passed] che-10-settings (2m 15s)
+[Passed] che-7-home (33s)
+[Passed] che-5-onboarding (14s)
+[Passed] che-14-stale-hint (36s)
+[Passed] che-9-subscriptions (35s)
+[Passed] che-4-category-survives-restart (32s)
+[Passed] che-6-import-statement (22s)
+[Passed] che-8-transactions (1m 38s)
+8/8 Flows Passed in 6m 46s
+```
+
+The first full run failed che-8 ("Loaded 5000 rows" not visible): the new developer-tools button made the panel
+taller, so with the page scrolled to its end the result line above the buttons was off-screen. che-8 now scrolls back
+up to the result (as che-14 does), and the new button sits last in the panel.
+
 ## Last results (CHE-15)
 
 Maestro 2.14.0, `emulator-5554` (Android emulator, not a real phone), dev-tools debug build of
