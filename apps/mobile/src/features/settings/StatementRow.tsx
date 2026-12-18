@@ -1,13 +1,14 @@
 import type { Statement } from "@checkzy/core";
 import { ListRow, StatementIcon, TrashIcon } from "@checkzy/ui";
+import type { AccountNames } from "../accounts/accounts";
 import { countTransactions } from "../import/format";
 import { statementLabel } from "./statement-label";
 
-type Props = { statement: Statement; onDelete: (statement: Statement) => void };
+type Props = { statement: Statement; accounts: AccountNames; onDelete: (statement: Statement) => void };
 
 /** One imported statement with its bin button (48 dp, labelled with the statement). */
-export function StatementRow({ statement, onDelete }: Props) {
-  const label = statementLabel(statement);
+export function StatementRow({ statement, accounts, onDelete }: Props) {
+  const label = statementLabel(statement, accounts);
   return (
     <ListRow
       leading={<StatementIcon aria-hidden="true" className="size-5 shrink-0 text-muted" />}

@@ -7,6 +7,7 @@ export type { Hasher } from "./hasher";
 export type { LlmService } from "./llm-service";
 export type { MerchantNormaliser } from "./merchant-normaliser";
 export type { MerchantRuleRepository } from "./merchant-rule-repository";
+export type { OwnTransferLookup, TransferCandidateSource } from "./own-transfers";
 export type { RecurringLookup } from "./recurring-lookup";
 export type { RecurringSummary, RecurringSummarySource } from "./recurring-summary-source";
 export type { PdfTextExtractor, PdfTextOptions } from "./pdf-text-extractor";

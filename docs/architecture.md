@@ -153,7 +153,7 @@ Code: `packages/core/src/domain/recurring.ts` (detection) and `subscriptions.ts`
 
 | Rule | Value |
 |---|---|
-| Grouping | CHE-8's merchant key. Charges of the same amount on the same day are one occurrence charged N times (two Spotify accounts). |
+| Grouping | CHE-8's merchant key, per account (CHE-22). The account that paid a merchant first keeps the merchant key as its id; another account's is `key@account`. Charges of the same amount on the same day are one occurrence charged N times (two Spotify accounts). |
 | Left out | Money in, bank fees, transfers, savings, cash withdrawals (they repeat, but are the user's own money). |
 | Cadence | Tried in order: weekly (7 days, ±1), monthly (same day of month, ±3; the 31st is the 30th in November), yearly (same date, ±7). |
 | Weekends and SA public holidays | A charge on the working day before or after the expected date always matches, however far that is (Good Friday to Tuesday is 4 days). |
@@ -162,23 +162,24 @@ Code: `packages/core/src/domain/recurring.ts` (detection) and `subscriptions.ts`
 | Debit order markers | Capitec's "Debit Order:" and "Recurring Card Purchase:" prefixes; FNB's "DebiCheck", "Internal Debit Order" and "Magtape Debit". A marked charge counts from its first occurrence. |
 | Minimum occurrences | Unmarked: weekly 4, monthly 3, yearly 2. Marked monthly: 1. |
 | Not a shop you visit often | Unmarked series must hold at least half of that merchant's charges in its time span, and change price at most once. Checkers (often, varying amounts) fails. |
-| Lapsed | Two expected charges missed (one, for yearly) by the newest row in the history: left off the list unless the user cancelled or ignored it. |
+| Lapsed | Two expected charges missed (one, for yearly) by the newest row in that account's history: left off the list unless the user cancelled or ignored it. |
 | Monthly total | Sum of active items' monthly equivalents: weekly x 52 / 12, monthly x 1, yearly / 12 (rounded to the cent). A possible duplicate counts every charge (Spotify x2 is R139.98). Yearly total is the exact yearly cost per item. |
 | Went up | The latest price change is an increase at one of the last two charges ("Went up R60"). |
-| Possible duplicate | The latest occurrence was charged more than once that day. |
-| New this month | The merchant's first-ever charge falls in the current payday cycle (`cycleFor`), and the history starts before that cycle. |
+| Possible duplicate | The latest occurrence was charged more than once that day, or two accounts are both still paying the merchant (and the user cancelled neither). |
+| New this month | The merchant's first-ever charge falls in the current payday cycle (`cycleFor`), and that account's history starts before that cycle. |
 | Check it | A card subscription (not a debit order) in a discretionary category (Subscriptions, Entertainment), charged every month for 6+ months with no gap. Streaming and app subscriptions are the classic forgotten charges; debit orders are contracts people signed deliberately. |
 | Next charge | The next expected date after the latest charge, before any weekend shift, moved on by whole periods until it is today or later. |
 | Reminder | 2 days before the next charge at 09:00 phone time (1 Jan reminds on 30 Dec), inexact (`setAndAllowWhileIdle`): no exact-alarm permission. Rescheduled at start-up, after each import and on every toggle, cancel, ignore or restore. |
-| Known limit | One series per merchant: two different debit orders from the same company show as one (the one that fits the newest charge). |
+| Known limit | One series per merchant and account: two different debit orders from the same company show as one (the one that fits the newest charge). |
 
 ### Old-statement hint on Home (CHE-14)
 
-Code: `packages/core/src/domain/statement-freshness.ts`, used by `computeCycleSummary` (`CycleSummary.staleStatementEnd`).
+Code: `packages/core/src/domain/statement-freshness.ts`, used by `computeCycleSummary` (`CycleSummary.staleAccounts`).
 
 | Case | Hint |
 |---|---|
 | Newest imported statement (largest `periodEnd` from `StatementRepository.list()`) ends more than 1 day before today | "Your statement ends 30 Nov. Import a newer one for this cycle's full picture." with Import statement |
+| Several accounts (CHE-22) | Judged per account, and named: "Your FNB statement ends 30 Nov.", or "Your Capitec and FNB statements are out of date." An account with nothing in the last three cycles counts as closed and isn't named. |
 | It ends today or yesterday (banks often only offer statements up to yesterday) | None |
 | Rows but no statement (developer-tools samples) | None: there is no statement date to judge by |
 | No transactions (empty Home) | None: the empty state already asks for an import |
@@ -186,6 +187,31 @@ Code: `packages/core/src/domain/statement-freshness.ts`, used by `computeCycleSu
 
 It is part of Home's summary query, so it follows the same refreshes: a new day (`useToday`, resume and midnight) and
 every import, statement delete or restore (`invalidateQueries` with `refetchType: "all"`).
+
+### Several accounts in one view (CHE-22)
+
+Code: `packages/core/src/domain/account.ts`, `own-transfers.ts`, `use-cases/compute-cycle-summary.ts`.
+
+An account is `bank_id` + `account_ref`, both already on `statements`, so there is no migration and the backup format is
+unchanged. Account names, filters and groupings only show when statements from more than one account are imported. Two
+accounts at one bank are numbered in import order ("Capitec 1", "Capitec 2"), because the account number is never stored.
+
+**Transfers between the user's own accounts** are left out of Home's spending, income, safe to spend, categories and
+merchants, and marked "Between your accounts" in Transactions. They are computed on read (`OwnTransferLookup`, cached
+until any write, like the subscription hunter), never stored:
+
+| Rule | Value |
+|---|---|
+| Out | Money out categorised Transfers or Savings. A purchase or an uncategorised payment never matches. |
+| In | The same amount coming in to another account, 1 day before to 3 days after. Uncategorised, Transfers, Savings, or Income set by a rule. |
+| Several candidates | Closest dates first; each row is in one pair at most. |
+| Correcting it | Any other category the user picks on either side undoes the match. Choosing Transfers on a missed payment lets it match. |
+| Known limit | Paying someone and receiving the same amount from someone else in another account within those days looks like a transfer until the user changes the category. |
+
+| Elsewhere | Rule |
+|---|---|
+| Bank fees | The total, then each bank's share when there are two or more banks. |
+| Change vs last cycle | Shown only when every account with rows this cycle has history before the last one, so a newly added bank doesn't make everything look "up". |
 
 ### Backup, restore and delete (CHE-10)
 

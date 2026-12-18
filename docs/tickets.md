@@ -58,6 +58,10 @@ Order = dependency order. Setup tickets 1–4 come first. After that, features
 - Logic: `FnbPdfParser` for FNB bank accounts (credit card statements have another layout and are refused). Same import flow, totals check and duplicate detection as CHE-6. FNB wording for merchants, categories and debit orders.
 - **Test it:** parser unit tests against the synthetic `fnb-1-month.fake.pdf`. Maestro: import it, Home and Settings show it, the same file again is refused.
 
+### CHE-22: All your banks in one view
+- Logic: Home adds up every account; transfers between the user's own accounts aren't spending or income (rules in `architecture.md`). Transactions filters by account, subscriptions are found per account and flagged when two accounts pay the same merchant, Settings groups statements by account.
+- **Test it:** unit tests for the transfer matching and the two-bank summary, component tests for each screen. Maestro: import `capitec-3-month.fake.pdf` and `fnb-own-transfer.fake.pdf`, check each screen, delete the Capitec statement.
+
 ### CHE-7: Home dashboard (payday cycle)
 - Screens: [09 Home](https://claude.ai/artifact/Puqq3QEdhCRSu9jnSgFBQk#artboard-Home) · [09 Home dark](https://claude.ai/artifact/Puqq3QEdhCRSu9jnSgFBQk#artboard-HomeDark) · [10 Empty](https://claude.ai/artifact/Puqq3QEdhCRSu9jnSgFBQk#artboard-HomeEmpty)
 - Logic: `ComputeCycleSummary`: income, spent, safe-to-spend per day, days to payday, category breakdown with change vs the last cycle, top merchants, Capitec fees for the cycle and quarter, subscriptions callout totals.

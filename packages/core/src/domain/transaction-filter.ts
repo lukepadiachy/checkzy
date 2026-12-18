@@ -1,3 +1,4 @@
+import type { AccountId } from "./account";
 import type { CategoryId } from "./transaction";
 
 /*
@@ -30,6 +31,8 @@ export type CategoryFilter =
 export interface TransactionFilter {
   readonly category: CategoryFilter;
   readonly search: TransactionSearch;
+  /** One account's transactions only; every account when left out. */
+  readonly accountId?: AccountId;
 }
 
 export const NO_SEARCH: TransactionSearch = { kind: "none" };

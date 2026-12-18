@@ -1,18 +1,20 @@
 import type { Statement } from "@checkzy/core";
 import { Button, ConfirmDialog, IconTile, TrashIcon } from "@checkzy/ui";
 import { useBackHandler } from "../../app/back-stack-context";
+import type { AccountNames } from "../accounts/accounts";
 import { countTransactions } from "../import/format";
 import { statementLabel } from "./statement-label";
 
 type Props = {
   statement: Statement | null;
+  accounts: AccountNames;
   pending: boolean;
   onCancel: () => void;
   onConfirm: (statement: Statement) => void;
 };
 
 /** Confirms deleting one imported statement (17 Settings bin icon). */
-export function DeleteStatementDialog({ statement, pending, onCancel, onConfirm }: Props) {
+export function DeleteStatementDialog({ statement, accounts, pending, onCancel, onConfirm }: Props) {
   useBackHandler(statement !== null, onCancel);
   return (
     <ConfirmDialog
@@ -29,7 +31,7 @@ export function DeleteStatementDialog({ statement, pending, onCancel, onConfirm 
       description={
         statement === null
           ? ""
-          : `${statementLabel(statement)}: its ${countTransactions(statement.transactionCount)} leave Home, Transactions and Subscriptions. Transactions another imported statement also covers stay. Your categories, rules and subscription choices stay.`
+          : `${statementLabel(statement, accounts)}: its ${countTransactions(statement.transactionCount)} leave Home, Transactions and Subscriptions. Transactions another imported statement also covers stay. Your categories, rules and subscription choices stay.`
       }
       actions={
         <>

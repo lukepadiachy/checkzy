@@ -1,3 +1,4 @@
+import type { AccountId } from "./account";
 import { addDays, daysBetween, daysInMonth, isoDate, parseIsoDate, shiftMonth, toDayNumber, weekday } from "./calendar";
 import type { Money } from "./money";
 import type { PaydayCycle } from "./payday";
@@ -16,6 +17,8 @@ export interface Charge {
   readonly categoryId: CategoryId | null;
   /** CHE-8's merchant key ("virgin active"). */
   readonly merchantKey: string;
+  /** The account it was paid from; null for rows not tied to a statement. */
+  readonly accountId: AccountId | null;
 }
 
 export const CADENCES = ["weekly", "monthly", "yearly"] as const;
@@ -70,8 +73,10 @@ export interface RecurringFlags {
 }
 
 export interface RecurringSeries {
-  /** Stable across imports: the merchant key (one series per merchant). */
+  /** Stable across imports: the merchant key, plus the account for a second account paying the same merchant. */
   readonly id: string;
+  readonly merchantKey: string;
+  readonly accountId: AccountId | null;
   readonly latestDescription: string;
   readonly categoryId: CategoryId | null;
   readonly cadence: Cadence;
@@ -425,13 +430,14 @@ function findChain(occurrences: readonly Occurrence[]): { chain: Chain; marker: 
   return null;
 }
 
+/** One account's history: another bank's older or newer statements say nothing about this one. */
 interface HistoryFacts {
   readonly asOf: IsoDate;
   readonly historyStart: IsoDate;
 }
 
 function toSeries(
-  merchantKey: string,
+  identity: Pick<RecurringSeries, "id" | "merchantKey" | "accountId">,
   merchantFirstCharge: IsoDate,
   { chain, marker }: { chain: Chain; marker: RecurringMarker | null },
   facts: HistoryFacts,
@@ -467,7 +473,7 @@ function toSeries(
     priceChanges: changes,
   };
   return {
-    id: merchantKey,
+    ...identity,
     latestDescription: latest.charges[latest.charges.length - 1]?.description ?? "",
     categoryId,
     cadence,
@@ -495,25 +501,47 @@ function toSeries(
   };
 }
 
-/** DetectRecurring over a money-out history (any order). At most one series per merchant, sorted by merchant key. */
-export function detectRecurring(charges: readonly Charge[], options: DetectOptions): RecurringSeries[] {
-  const outgoing = charges.filter((charge) => charge.merchantKey !== "" && canRecur(charge));
-  if (outgoing.length === 0) return [];
-  const dates = outgoing.map((charge) => charge.date).sort();
-  const facts: HistoryFacts = { historyStart: present(dates[0]), asOf: present(dates[dates.length - 1]) };
-
-  const byMerchant = new Map<string, Charge[]>();
-  for (const charge of outgoing) {
-    const group = byMerchant.get(charge.merchantKey);
-    if (group === undefined) byMerchant.set(charge.merchantKey, [charge]);
+function groupBy<K>(charges: readonly Charge[], keyOf: (charge: Charge) => K): Map<K, Charge[]> {
+  const groups = new Map<K, Charge[]>();
+  for (const charge of charges) {
+    const group = groups.get(keyOf(charge));
+    if (group === undefined) groups.set(keyOf(charge), [charge]);
     else group.push(charge);
   }
+  return groups;
+}
+
+function historyFacts(charges: readonly Charge[]): HistoryFacts {
+  const dates = charges.map((charge) => charge.date).sort();
+  return { historyStart: present(dates[0]), asOf: present(dates[dates.length - 1]) };
+}
+
+/**
+ * DetectRecurring over a money-out history (any order). At most one series per merchant and account, sorted by
+ * merchant key. The account that paid a merchant first keeps the plain merchant key as its id, so what the user
+ * chose for it still applies once another account pays the same merchant.
+ */
+export function detectRecurring(charges: readonly Charge[], options: DetectOptions): RecurringSeries[] {
+  const outgoing = charges.filter((charge) => charge.merchantKey !== "" && canRecur(charge));
+  const factsByAccount = new Map([...groupBy(outgoing, (charge) => charge.accountId)].map(([id, rows]) => [id, historyFacts(rows)]));
 
   const series: RecurringSeries[] = [];
-  for (const [merchantKey, group] of [...byMerchant.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    const occurrences = toOccurrences(group);
-    const found = findChain(occurrences);
-    if (found !== null) series.push(toSeries(merchantKey, present(occurrences[0]).date, found, facts, options));
+  const byMerchant = [...groupBy(outgoing, (charge) => charge.merchantKey)].sort(([a], [b]) => a.localeCompare(b));
+  for (const [merchantKey, merchantCharges] of byMerchant) {
+    const accounts = [...groupBy(merchantCharges, (charge) => charge.accountId)]
+      .map(([accountId, rows]) => ({ accountId, occurrences: toOccurrences(rows) }))
+      .sort(
+        (a, b) =>
+          present(a.occurrences[0]).date.localeCompare(present(b.occurrences[0]).date) ||
+          (a.accountId ?? "").localeCompare(b.accountId ?? ""),
+      );
+    const merchantFirstCharge = present(present(accounts[0]).occurrences[0]).date;
+    accounts.forEach(({ accountId, occurrences }, index) => {
+      const found = findChain(occurrences);
+      if (found === null) return;
+      const id = index === 0 ? merchantKey : `${merchantKey}@${accountId ?? ""}`;
+      series.push(toSeries({ id, merchantKey, accountId }, merchantFirstCharge, found, present(factsByAccount.get(accountId)), options));
+    });
   }
   return series;
 }

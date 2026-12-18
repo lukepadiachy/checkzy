@@ -4,6 +4,7 @@ import {
   merchantRuleStatus,
   stopApplyingToMerchant,
   type CategoriseTransactionDeps,
+  type AccountId,
   type CategoryId,
   type Transaction,
   type TransactionCursor,
@@ -19,7 +20,8 @@ export const PAGE_SIZE = 50;
 export const transactionKeys = {
   all: ["transactions"] as const,
   list: (filter: TransactionFilter) => [...transactionKeys.all, "list", filter] as const,
-  uncategorisedCount: () => [...transactionKeys.all, "uncategorised-count"] as const,
+  uncategorisedCount: (accountId: AccountId | undefined) => [...transactionKeys.all, "uncategorised-count", accountId ?? null] as const,
+  ownTransfers: () => [...transactionKeys.all, "own-transfers"] as const,
   detail: (id: string) => [...transactionKeys.all, "detail", id] as const,
   merchantRule: (id: string) => [...transactionKeys.all, "merchant-rule", id] as const,
   recurring: (ids: readonly string[]) => [...transactionKeys.all, "recurring", ids] as const,
@@ -38,9 +40,19 @@ export function useTransactionPages(filter: TransactionFilter) {
 }
 
 /** The N in "Needs a category (N)". */
-export function useUncategorisedCount() {
+export function useUncategorisedCount(accountId: AccountId | undefined) {
   const { transactions } = useContainer();
-  return useQuery({ queryKey: transactionKeys.uncategorisedCount(), queryFn: () => transactions.countUncategorised() });
+  return useQuery({
+    queryKey: transactionKeys.uncategorisedCount(accountId),
+    queryFn: () => transactions.countUncategorised(accountId),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Transactions that moved money between the user's own accounts. */
+export function useOwnTransfers() {
+  const { ownTransfers } = useContainer();
+  return useQuery({ queryKey: transactionKeys.ownTransfers(), queryFn: () => ownTransfers.find() });
 }
 
 /** The subset of `ids` that are recurring charges (badge); empty until CHE-9. */

@@ -1,4 +1,4 @@
-import type { Statement } from "@checkzy/core";
+import { accountIdOf, type Statement } from "@checkzy/core";
 import {
   BellIcon,
   Button,
@@ -22,6 +22,7 @@ import { APP_VERSION } from "../../app/app-version";
 import { DEV_TOOLS, flags } from "../../app/flags";
 import { HOME_PATH } from "../../app/paths";
 import { countTransactions } from "../import/format";
+import { accountNames } from "../accounts/accounts";
 import { useImportedStatements } from "../import/queries";
 import { IMPORT_PATH } from "../import/statement-picker";
 import { describePayday } from "../payday/payday-text";
@@ -131,6 +132,8 @@ function YourMoney({ onNotice }: { onNotice: (notice: string) => void }) {
   const statements = useImportedStatements();
   const deleteStatement = useDeleteStatement();
   const [confirming, setConfirming] = useState<Statement | null>(null);
+  const imported = statements.data ?? [];
+  const accounts = accountNames(imported);
 
   return (
     <Section id="settings-money" title="Your money">
@@ -158,9 +161,18 @@ function YourMoney({ onNotice }: { onNotice: (notice: string) => void }) {
               </p>
             </li>
           ) : null}
-          {statements.data?.map((statement) => (
-            <li key={statement.id}>
-              <StatementRow statement={statement} onDelete={setConfirming} />
+          {accounts.list.map(({ id, name }) => (
+            <li key={id}>
+              {accounts.several && <h3 className="px-4 pt-3 text-meta font-semibold text-muted">{name}</h3>}
+              <ul aria-label={`${name} statements`}>
+                {imported
+                  .filter((statement) => accountIdOf(statement) === id)
+                  .map((statement) => (
+                    <li key={statement.id}>
+                      <StatementRow statement={statement} accounts={accounts} onDelete={setConfirming} />
+                    </li>
+                  ))}
+              </ul>
             </li>
           ))}
           <li>
@@ -177,6 +189,7 @@ function YourMoney({ onNotice }: { onNotice: (notice: string) => void }) {
       ) : null}
       <DeleteStatementDialog
         statement={confirming}
+        accounts={accounts}
         pending={deleteStatement.isPending}
         onCancel={() => {
           setConfirming(null);

@@ -40,7 +40,7 @@ function statementsEnding(...ends: string[]): ComputeCycleSummaryDeps["statement
 }
 
 function deps(rows: readonly Transaction[], recurring = nothingRecurring, statements = statementsEnding()): ComputeCycleSummaryDeps {
-  return { transactions: fakeRepository(rows), merchants: plainNames, recurring, statements };
+  return { transactions: fakeRepository(rows), merchants: plainNames, recurring, statements, ownTransfers: { find: () => Promise.resolve(new Map()) } };
 }
 
 const ticketExample = [
@@ -76,7 +76,7 @@ describe("computeCycleSummary", () => {
 
   it("totals fees for this cycle and the last three cycles", async () => {
     const summary = await ready(ticketExample, "2026-12-16");
-    expect(summary.fees).toEqual({ thisCycle: { cents: 2_750 }, lastThreeCycles: { cents: 2_750 + 2_500 + 3_000 } });
+    expect(summary.fees).toEqual({ thisCycle: { cents: 2_750 }, lastThreeCycles: { cents: 2_750 + 2_500 + 3_000 }, byBank: [] });
   });
 
   it("compares categories with the last cycle", async () => {
@@ -122,26 +122,98 @@ describe("computeCycleSummary", () => {
   describe("the old-statement hint (CHE-14)", () => {
     it("the ticket example: payday 25th, today 16 Dec, newest statement ends 30 Nov", async () => {
       const summary = await ready(ticketExample, "2026-12-16", nothingRecurring, statementsEnding("2026-11-30", "2026-10-31"));
-      expect(summary.staleStatementEnd).toBe("2026-11-30");
+      expect(summary.staleAccounts).toEqual([{ accountId: "capitec:", end: "2026-11-30" }]);
     });
 
     it("no hint when the newest statement ends today or yesterday", async () => {
-      expect((await ready(ticketExample, "2026-12-16", nothingRecurring, statementsEnding("2026-12-16"))).staleStatementEnd).toBeNull();
-      expect((await ready(ticketExample, "2026-12-16", nothingRecurring, statementsEnding("2026-12-15"))).staleStatementEnd).toBeNull();
+      expect((await ready(ticketExample, "2026-12-16", nothingRecurring, statementsEnding("2026-12-16"))).staleAccounts).toEqual([]);
+      expect((await ready(ticketExample, "2026-12-16", nothingRecurring, statementsEnding("2026-12-15"))).staleAccounts).toEqual([]);
     });
 
     it("uses the newest statement, not the first listed", async () => {
       const summary = await ready(ticketExample, "2026-12-16", nothingRecurring, statementsEnding("2026-10-31", "2026-12-16"));
-      expect(summary.staleStatementEnd).toBeNull();
+      expect(summary.staleAccounts).toEqual([]);
     });
 
     it("no hint for rows without any statement (developer-tools samples)", async () => {
-      expect((await ready(ticketExample, "2026-12-16")).staleStatementEnd).toBeNull();
+      expect((await ready(ticketExample, "2026-12-16")).staleAccounts).toEqual([]);
     });
 
     it("an empty Home has no hint to show", async () => {
       const result = await computeCycleSummary(deps([], nothingRecurring, statementsEnding("2026-11-30")), onThe25th, "2026-12-16");
       expect(result).toEqual({ kind: "empty" });
+    });
+  });
+
+  describe("two banks (CHE-22)", () => {
+    const capitec = { bankId: "capitec", accountRef: "a", importedAt: "2026-12-01T08:00:00.000Z" };
+    const fnb = { bankId: "fnb", accountRef: "b", importedAt: "2026-12-02T08:00:00.000Z" };
+    const bothBanks: ComputeCycleSummaryDeps["statements"] = {
+      list: () =>
+        Promise.resolve(
+          [fnb, capitec].map((account) => ({
+            ...account,
+            id: account.bankId,
+            periodStart: "2026-09-01",
+            periodEnd: "2026-12-15",
+            fileSha256: null,
+            transactionCount: 1,
+          })),
+        ),
+    };
+    const from = (bank: string, row: Transaction): Transaction => ({ ...row, statementId: bank });
+    const out = from("capitec", tx("2026-12-01", -200_000, "transfers", "Immediate Payment: Me"));
+    const back = from("fnb", tx("2026-12-01", 200_000, "income", "FNB App Payment From Me"));
+    const rows = [
+      from("capitec", tx("2026-11-25", 1_000_000, "income", "Sample Employer")),
+      from("capitec", tx("2026-11-26", -50_000, "groceries", "Sample Grocer")),
+      from("capitec", tx("2026-12-01", -750, "bank-fees", "Monthly Account Admin Fee")),
+      from("fnb", tx("2026-11-27", -30_000, "groceries", "Sample Grocer")),
+      from("fnb", tx("2026-12-01", -11_000, "bank-fees", "#Monthly Account Fee")),
+      out,
+      back,
+    ];
+    const ownTransfers = {
+      find: () =>
+        Promise.resolve(
+          new Map([
+            [out.id, { otherId: back.id, otherAccountId: "fnb:b" }],
+            [back.id, { otherId: out.id, otherAccountId: "capitec:a" }],
+          ]),
+        ),
+    };
+
+    async function home(items: readonly Transaction[]) {
+      const result = await computeCycleSummary({ ...deps(items, nothingRecurring, bothBanks), ownTransfers }, onThe25th, "2026-12-16");
+      if (result.kind !== "ready") throw new Error("expected a summary");
+      return result.summary;
+    }
+
+    it("adds both accounts up and leaves out the transfer between them", async () => {
+      const summary = await home(rows);
+      expect(summary.income.cents).toBe(1_000_000);
+      expect(summary.spending.cents).toBe(80_000);
+      expect(summary.safeToSpend.left.cents).toBe(920_000);
+      expect(summary.merchants).toEqual([{ name: "Sample Grocer", spent: { cents: 80_000 }, payments: 2 }]);
+    });
+
+    it("splits the fees by bank, first imported first", async () => {
+      const { fees } = await home(rows);
+      expect(fees.thisCycle.cents).toBe(11_750);
+      expect(fees.byBank).toEqual([
+        { bankId: "capitec", thisCycle: { cents: 750 }, lastThreeCycles: { cents: 750 } },
+        { bankId: "fnb", thisCycle: { cents: 11_000 }, lastThreeCycles: { cents: 11_000 } },
+      ]);
+    });
+
+    it("compares with the last cycle only when every account has history before it", async () => {
+      const capitecHistory = [
+        from("capitec", tx("2026-10-01", -1_000, "groceries", "Sample Grocer")),
+        from("capitec", tx("2026-11-01", -10_000, "groceries", "Sample Grocer")),
+      ];
+      expect((await home([...rows, ...capitecHistory])).breakdown.top[0]?.change).toEqual({ kind: "no-history" });
+      const fnbHistory = from("fnb", tx("2026-10-02", -1_000, "groceries", "Sample Grocer"));
+      expect((await home([...rows, ...capitecHistory, fnbHistory])).breakdown.top[0]?.change.kind).toBe("up");
     });
   });
 });

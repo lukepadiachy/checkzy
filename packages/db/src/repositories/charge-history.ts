@@ -1,8 +1,8 @@
-import { money, NOT_RECURRING_CATEGORIES, type ChargeHistory } from "@checkzy/core";
-import { and, asc, gte, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
+import { accountIdOf, money, NOT_RECURRING_CATEGORIES, type ChargeHistory } from "@checkzy/core";
+import { and, asc, eq, gte, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { NO_MERCHANT_KEY } from "../merchant-keys";
 import type { CheckzyDatabase } from "../proxy";
-import { transactions } from "../schema";
+import { statements, transactions } from "../schema";
 
 const NOT_RECURRING = [...NOT_RECURRING_CATEGORIES];
 
@@ -18,8 +18,11 @@ export function createChargeHistory(getDb: () => Promise<CheckzyDatabase>): Char
           amountCents: transactions.amountCents,
           categoryId: transactions.categoryId,
           merchantKey: transactions.merchantKey,
+          bankId: statements.bankId,
+          accountRef: statements.accountRef,
         })
         .from(transactions)
+        .leftJoin(statements, eq(statements.id, transactions.statementId))
         .where(
           and(
             gte(transactions.date, from),
@@ -37,6 +40,7 @@ export function createChargeHistory(getDb: () => Promise<CheckzyDatabase>): Char
         amount: money(row.amountCents),
         categoryId: row.categoryId,
         merchantKey: row.merchantKey ?? NO_MERCHANT_KEY,
+        accountId: row.bankId === null ? null : accountIdOf({ bankId: row.bankId, accountRef: row.accountRef }),
       }));
     },
 

@@ -1,3 +1,4 @@
+import type { AccountId } from "@checkzy/core";
 import { FilterChip } from "@checkzy/ui";
 import { CATEGORIES } from "./categories";
 import { useUncategorisedCount } from "./queries";
@@ -6,12 +7,14 @@ import { NEEDS_CATEGORY } from "./transactions-search";
 type Props = {
   /** The chip that is on; undefined is "All". */
   selected: string | undefined;
+  /** The account the count is for; undefined is every account. */
+  account: AccountId | undefined;
   onSelect: (filter: string | undefined) => void;
 };
 
 /** All · Needs a category (N) · one chip per category, scrolling sideways (11 Transactions). */
-export function FilterChips({ selected, onSelect }: Props) {
-  const count = useUncategorisedCount().data;
+export function FilterChips({ selected, account, onSelect }: Props) {
+  const count = useUncategorisedCount(account).data;
   return (
     <div
       role="group"

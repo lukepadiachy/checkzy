@@ -1,3 +1,4 @@
+import { accountIdOf, type AccountId } from "../domain/account";
 import type { CancelSignal } from "../domain/cancel-signal";
 import { money, type Money } from "../domain/money";
 import type { Statement } from "../domain/statement";
@@ -42,7 +43,7 @@ export interface ImportStatementDeps {
   readonly transactions: Pick<TransactionRepository, "findExistingIds">;
   readonly clock: Clock;
   /** DetectRecurring over the history plus these rows (the "Checking for subscriptions" step); none found without it. */
-  readonly findRecurring?: (incoming: readonly Transaction[]) => Promise<RecurringSummary | null>;
+  readonly findRecurring?: (incoming: readonly Transaction[], accountId: AccountId) => Promise<RecurringSummary | null>;
 }
 
 /** Read, parse, check totals, skip duplicates, categorise, then save once: Cancel before "saving" or any failure saves nothing; from "saving" on, Cancel is ignored. */
@@ -105,7 +106,7 @@ async function importStatement(deps: ImportStatementDeps, request: ImportRequest
   const transactions = await categoriseRows(categoriser, parsed.rows, ids, statement.id, report, signal);
 
   report({ step: "subscriptions", found: null });
-  const recurring = deps.findRecurring === undefined ? null : await deps.findRecurring(transactions);
+  const recurring = deps.findRecurring === undefined ? null : await deps.findRecurring(transactions, accountIdOf({ bankId: parsed.bankId, accountRef }));
   report({ step: "subscriptions", found: recurring?.count ?? 0 });
   throwIfCancelled(signal);
   report({ step: "saving" });

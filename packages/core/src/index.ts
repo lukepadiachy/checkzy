@@ -4,7 +4,12 @@ export { DEFAULT_CATEGORY_IDS } from "./domain/category";
 export type { Category, DefaultCategoryId } from "./domain/category";
 export type { CancelSignal } from "./domain/cancel-signal";
 export type { Statement } from "./domain/statement";
-export { newestStatementEnd, STALE_STATEMENT_AFTER_DAYS, staleStatementEnd } from "./domain/statement-freshness";
+export { accountIdOf, accountsOf } from "./domain/account";
+export type { Account, AccountId } from "./domain/account";
+export { matchOwnTransfers, TRANSFER_CATEGORIES, TRANSFER_DAYS_AFTER, TRANSFER_DAYS_BEFORE } from "./domain/own-transfers";
+export type { OwnTransfer, OwnTransfers, TransferCandidate } from "./domain/own-transfers";
+export { STALE_STATEMENT_AFTER_DAYS, staleAccounts } from "./domain/statement-freshness";
+export type { StaleAccount } from "./domain/statement-freshness";
 export { isStatementImportError, StatementImportError } from "./domain/statement-import";
 export type {
   ImportErrorCode,
@@ -79,8 +84,10 @@ export { OTHER_CATEGORY, spendChange, spendingBreakdown, TOP_CATEGORY_COUNT } fr
 export type { CategorySpend, SpendChange, SpendingBreakdown } from "./domain/spending-breakdown";
 export { TOP_MERCHANT_COUNT, topMerchants } from "./domain/top-merchants";
 export type { MerchantSpend } from "./domain/top-merchants";
+export { createOwnTransferLookup } from "./use-cases/own-transfer-lookup";
+export type { OwnTransferLookupDeps } from "./use-cases/own-transfer-lookup";
 export { computeCycleSummary, FEE_HISTORY_CYCLES } from "./use-cases/compute-cycle-summary";
-export type { ComputeCycleSummaryDeps, CycleFees, CycleSummary, HomeSummary } from "./use-cases/compute-cycle-summary";
+export type { ComputeCycleSummaryDeps, CycleFees, CycleSummary, FeeTotals, HomeSummary } from "./use-cases/compute-cycle-summary";
 export { isWorkingDay, workingDayOnOrAfter, workingDayOnOrBefore } from "./domain/working-days";
 export {
   CADENCES,

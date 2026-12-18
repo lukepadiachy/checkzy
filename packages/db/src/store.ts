@@ -9,6 +9,7 @@ import type {
   StatementRepository,
   SubscriptionStateRepository,
   TransactionRepository,
+  TransferCandidateSource,
 } from "@checkzy/core";
 import type { SqliteDriver } from "./driver";
 import { backfillMerchantKeys } from "./merchant-keys";
@@ -22,6 +23,7 @@ import { createSettingsRepository } from "./repositories/settings-repository";
 import { createStatementRepository } from "./repositories/statement-repository";
 import { createSubscriptionStateRepository } from "./repositories/subscription-state-repository";
 import { createTransactionRepository } from "./repositories/transaction-repository";
+import { createTransferCandidateSource } from "./repositories/transfer-candidates";
 
 /** Every repository the app uses, over one database connection. */
 export interface CheckzyStore {
@@ -32,6 +34,8 @@ export interface CheckzyStore {
   readonly merchantRules: MerchantRuleRepository;
   /** Money-out rows for recurring detection (CHE-9). */
   readonly chargeHistory: ChargeHistory;
+  /** Rows that could be transfers between the user's own accounts (CHE-22). */
+  readonly transferCandidates: TransferCandidateSource;
   /** Cancelled / ignored / reminder choices per subscription. */
   readonly subscriptionStates: SubscriptionStateRepository;
   /** Whole-dataset export and all-or-nothing replace (backup and restore). */
@@ -88,6 +92,7 @@ export function createStore(openDriver: () => Promise<SqliteDriver>, options: St
     settings: createSettingsRepository(getDb),
     merchantRules: createMerchantRuleRepository(getDb),
     chargeHistory: createChargeHistory(getDb),
+    transferCandidates: createTransferCandidateSource(getDb),
     subscriptionStates: createSubscriptionStateRepository(getDb),
     backupData: createBackupDataStore(getDb, options.merchants),
     database: {

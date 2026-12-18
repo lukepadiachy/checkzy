@@ -14,6 +14,8 @@ appId: za.co.checkzy.app
 - tapOn: "Import statement"
 - assertVisible: "FNB"
 - tapOn: "Browse files"
+- scrollUntilVisible:
+    element: "fnb-1-month.fake.pdf"
 - tapOn: "fnb-1-month.fake.pdf"
 - extendedWaitUntil:
     visible: "Sharp, all imported."
@@ -36,5 +38,7 @@ appId: za.co.checkzy.app
     direction: UP
 - tapOn: "Import statement"
 - tapOn: "Browse files"
+- scrollUntilVisible:
+    element: "fnb-1-month.fake.pdf"
 - tapOn: "fnb-1-month.fake.pdf"
 - assertVisible: "You've already imported this one"

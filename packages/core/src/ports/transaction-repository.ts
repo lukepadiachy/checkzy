@@ -1,3 +1,4 @@
+import type { AccountId } from "../domain/account";
 import type { DayTotal } from "../domain/day-groups";
 import type { Money } from "../domain/money";
 import type { TransactionFilter } from "../domain/transaction-filter";
@@ -56,8 +57,8 @@ export interface TransactionRepository {
   setCategoryForMerchant(merchantKey: string, categorisation: Categorisation): Promise<number>;
   /** How many transactions one merchant has. */
   countForMerchant(merchantKey: string): Promise<number>;
-  /** How many transactions still need a category (the "Needs a category (N)" chip). */
-  countUncategorised(): Promise<number>;
+  /** How many transactions still need a category (the "Needs a category (N)" chip), in one account or all of them. */
+  countUncategorised(accountId?: AccountId): Promise<number>;
   /** Money in, money out and per-category totals from `from` to `to`, both inclusive. */
   summarise(from: IsoDate, to: IsoDate): Promise<PeriodSummary>;
   count(): Promise<number>;

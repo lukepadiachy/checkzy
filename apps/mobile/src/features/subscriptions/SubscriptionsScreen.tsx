@@ -1,6 +1,7 @@
 import type { Subscription, SubscriptionOverview } from "@checkzy/core";
 import { Button, Card, Chip, formatRand, IconTile, ListRow, RecurringIcon, RowList, ScreenHeader, WarningIcon } from "@checkzy/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useAccountNames } from "../accounts/accounts";
 import { merchantInitials } from "../home/home-text";
 import { IMPORT_PATH } from "../import/statement-picker";
 import { useSubscriptionOverview } from "./queries";
@@ -106,6 +107,8 @@ function Rows({ items }: { items: readonly Subscription[] }) {
 
 function SubscriptionRow({ item }: { item: Subscription }) {
   const inactive = item.status !== "active";
+  const accounts = useAccountNames();
+  const account = accounts.several ? accounts.nameOf(item.series.accountId) : null;
   // Labels are for things to act on; a cancelled or ignored row has been dealt with.
   const chip = inactive ? null : labelChip(item);
   return (
@@ -115,7 +118,8 @@ function SubscriptionRow({ item }: { item: Subscription }) {
       title={displayName(item)}
       subtitle={
         <span className="flex flex-col items-start gap-1">
-          <span>{rowSubtitle(item)}</span>
+          <span>{rowSubtitle(item, item.alsoPaidFrom.flatMap((id) => accounts.nameOf(id) ?? []))}</span>
+          {account !== null && <span>Paid from {account}</span>}
           {chip !== null && <Chip tone={chip.tone}>{chip.text}</Chip>}
         </span>
       }

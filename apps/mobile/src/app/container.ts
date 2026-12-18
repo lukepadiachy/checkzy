@@ -1,6 +1,7 @@
 import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
 import { createImportCategoriser, merchantNormaliser } from "@checkzy/categorisation";
 import {
+  createOwnTransferLookup,
   createStatementImporter,
   createSubscriptionHunter,
   type BackupDataStore,
@@ -12,6 +13,7 @@ import {
   type Hasher,
   type MerchantNormaliser,
   type MerchantRuleRepository,
+  type OwnTransferLookup,
   type PassphraseCipher,
   type PdfTextExtractor,
   type RandomBytes,
@@ -25,6 +27,7 @@ import {
   type SubscriptionHunter,
   type SubscriptionStateRepository,
   type TransactionRepository,
+  type TransferCandidateSource,
 } from "@checkzy/core";
 import { createStore, openCapacitorSqlite, type SqliteDriver } from "@checkzy/db";
 import { createStatementParsers } from "@checkzy/statement-parsers";
@@ -61,6 +64,9 @@ export interface Container {
   readonly recurring: RecurringSummarySource;
   /** Which rows get the "Recurring" badge (the subscription hunter). */
   readonly recurringTransactions: RecurringLookup;
+  readonly transferCandidates: TransferCandidateSource;
+  /** Money moved between the user's own accounts, cached per data revision (Home, Transactions). */
+  readonly ownTransfers: OwnTransferLookup;
   /** Money-out rows recurring detection reads. */
   readonly chargeHistory: ChargeHistory;
   /** The user's cancelled / ignored / reminder choices. */
@@ -163,10 +169,11 @@ export function createContainer(overrides: Partial<Container> = {}): Container {
       statements: base.statements,
       transactions: base.transactions,
       clock: base.clock,
-      findRecurring: (incoming) => subscriptions.summariseWith(incoming),
+      findRecurring: (incoming, accountId) => subscriptions.summariseWith(incoming, accountId),
     });
   return {
     ...base,
+    ownTransfers: overrides.ownTransfers ?? createOwnTransferLookup({ source: base.transferCandidates, history: base.chargeHistory }),
     subscriptions,
     recurring: overrides.recurring ?? subscriptions,
     recurringTransactions: overrides.recurringTransactions ?? subscriptions,

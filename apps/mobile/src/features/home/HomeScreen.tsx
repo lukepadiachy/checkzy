@@ -69,8 +69,8 @@ function Populated({ summary, onImport }: { summary: CycleSummary; onImport: () 
     <div className="flex flex-col gap-3 px-4">
       <h1 className="sr-only">Home</h1>
       {/* Above the hero: it says how far to trust the numbers below. */}
-      {summary.staleStatementEnd !== null && (
-        <StaleStatementHint end={summary.staleStatementEnd} today={summary.today} onImport={onImport} />
+      {summary.staleAccounts.length > 0 && (
+        <StaleStatementHint stale={summary.staleAccounts} today={summary.today} onImport={onImport} />
       )}
       <SafeToSpendCard summary={summary} />
       {summary.recurring !== null && <RecurringCallout summary={summary.recurring} />}

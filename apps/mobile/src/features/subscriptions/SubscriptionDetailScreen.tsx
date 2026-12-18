@@ -16,6 +16,7 @@ import {
 } from "@checkzy/ui";
 import { useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
+import { useAccountNames } from "../accounts/accounts";
 import { merchantInitials } from "../home/home-text";
 import { useReminderPermission, useSetSubscriptionReminder, useSetSubscriptionStatus, useSubscription } from "./queries";
 import {
@@ -74,6 +75,9 @@ export function SubscriptionDetailScreen({ id }: { id: string }) {
 
 function Detail({ item }: { item: Subscription }) {
   const badge = riseBadge(item);
+  const accounts = useAccountNames();
+  const account = accounts.several ? accounts.nameOf(item.series.accountId) : null;
+  const alsoPaidFrom = item.alsoPaidFrom.flatMap((id) => accounts.nameOf(id) ?? []);
   return (
     <>
       <header className="flex items-center gap-3">
@@ -83,6 +87,12 @@ function Detail({ item }: { item: Subscription }) {
           <p className="text-meta text-muted">
             {kindLabel(item)} · {item.status === "active" ? `next expected ${formatDayMonth(item.nextCharge)}` : `last charged ${formatDayMonth(item.lastCharged)}`}
           </p>
+          {account !== null && (
+            <p className="text-meta text-muted">
+              Paid from {account}
+              {alsoPaidFrom.length > 0 && `, and also from ${alsoPaidFrom.join(" and ")}`}
+            </p>
+          )}
         </div>
       </header>
       <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
