@@ -75,6 +75,10 @@ describe("recurringMarker", () => {
     ["Recurring Card Purchase: Netflix.Com (Card 0000)", "recurring-card"],
     ["Card Purchase: Checkers Hyper (Card 0000)", null],
     ["Immediate Payment: Sample Friend", null],
+    ["DebiCheck Sample Home Loans 4000000001", "debit-order"],
+    ["Internal Debit Order Sample Life Cover", "debit-order"],
+    ["Magtape Debit Sample Mobile 0000000000", "debit-order"],
+    ["Scheduled Payment To Sample Levies", null],
   ])("%s is %s", (description, marker) => {
     expect(recurringMarker(description)).toBe(marker);
   });

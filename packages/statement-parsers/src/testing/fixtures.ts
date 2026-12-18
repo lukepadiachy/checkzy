@@ -12,6 +12,7 @@ export const FIXTURES = {
   twoYears: "capitec-24-month.fake.pdf",
   password: "capitec-password.fake.pdf",
   totalsMismatch: "capitec-totals-mismatch.fake.pdf",
+  fnb: "fnb-1-month.fake.pdf",
   otherBank: "other-bank.fake.pdf",
   scanned: "scanned-image.fake.pdf",
 } as const;

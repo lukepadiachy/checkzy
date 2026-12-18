@@ -8,7 +8,7 @@ import { toPickedStatementFile, useStartImport, useStatementPicker } from "../im
 import { OnboardingPage } from "./OnboardingPage";
 
 const STEPS: readonly { title: string; detail: ReactNode }[] = [
-  { title: "Open the Capitec app", detail: <>Tap <strong className="font-bold text-text">Transact</strong></> },
+  { title: "Open your bank's app", detail: <>In the Capitec app, tap <strong className="font-bold text-text">Transact</strong></> },
   { title: "Choose your account", detail: <>Then tap <strong className="font-bold text-text">Statements</strong></> },
   {
     title: "Pick a date range",
@@ -75,8 +75,8 @@ export function FirstImportScreen() {
         </>
       }
     >
-      <h1 className="font-display text-title font-bold">Add your first Capitec statement</h1>
-      <p className="text-body text-muted">Download it in the Capitec app, then pick it here.</p>
+      <h1 className="font-display text-title font-bold">Add your first statement</h1>
+      <p className="text-body text-muted">Download it in the Capitec or FNB app, then pick it here.</p>
       <ol className="flex flex-col gap-3">
         {STEPS.map(({ title, detail }, index) => (
           <li key={title}>

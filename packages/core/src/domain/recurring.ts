@@ -21,7 +21,7 @@ export interface Charge {
 export const CADENCES = ["weekly", "monthly", "yearly"] as const;
 export type Cadence = (typeof CADENCES)[number];
 
-/** How the statement labels the row: Capitec prints "Debit Order: ..." and "Recurring Card Purchase: ...". */
+/** How the statement labels the row: Capitec prints "Debit Order: ..." and "Recurring Card Purchase: ...", FNB "DebiCheck ...". */
 export type RecurringMarker = "debit-order" | "recurring-card";
 
 export interface RecurringOccurrence {
@@ -116,9 +116,9 @@ const GRACE_DAYS: Readonly<Record<Cadence, number>> = { weekly: 2, monthly: 7, y
 /** Expected charges that may be missing at the end before the series is lapsed. */
 const MISSES_BEFORE_LAPSED: Readonly<Record<Cadence, number>> = { weekly: 1, monthly: 1, yearly: 0 };
 
-const DEBIT_ORDER_PREFIXES = ["debit order", "dbt order", "do:"];
+const DEBIT_ORDER_PREFIXES = ["debit order", "dbt order", "do:", "debicheck", "internal debit order", "magtape debit"];
 /** Repeats, but is the user's own cash or savings, never a subscription. */
-const NEVER_RECURRING_PREFIXES = ["cash withdrawal", "atm withdrawal", "cash send"];
+const NEVER_RECURRING_PREFIXES = ["cash withdrawal", "atm withdrawal", "atm cash", "cash send"];
 /** Categories that repeat but are never subscriptions: fees, and money moved to the user's own accounts or to people. */
 export const NOT_RECURRING_CATEGORIES: ReadonlySet<CategoryId> = new Set(["bank-fees", "transfers", "savings"]);
 

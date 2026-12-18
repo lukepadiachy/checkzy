@@ -11,7 +11,7 @@ import {
   type StatementRow,
   type StatementTotals,
 } from "@checkzy/core";
-import { rightEdge, toLines, type TextLine } from "../pdf/lines";
+import { rightEdge, toLines, valueAfter, type TextLine } from "../pdf/lines";
 import { isAmount, isDate, parseAmount, parseDate } from "./values";
 
 // Capitec layout: page-1 summary, then "Transaction History" tables (Date|Description|Category|Money In|Money Out|Fee*|Balance) found by their headers.
@@ -154,23 +154,6 @@ function summaryLines(pages: readonly StatementPage[]): TextLine[] {
     }
   }
   return lines;
-}
-
-/** The value printed after a label on the same line ("Opening Balance:  R1 234.56"). */
-function valueAfter<T>(lines: readonly TextLine[], label: RegExp, parse: (text: string) => T | null): T | null {
-  for (const { items } of lines) {
-    for (const [index, item] of items.entries()) {
-      const match = label.exec(item.text);
-      if (match === null) continue;
-      const rest = item.text.slice(match[0].length).trim();
-      const inline = rest === "" ? null : parse(rest);
-      if (inline !== null) return inline;
-      const next = items[index + 1];
-      const parsed = next === undefined ? null : parse(next.text);
-      if (parsed !== null) return parsed;
-    }
-  }
-  return null;
 }
 
 function required<T>(value: T | null, what: string): T {

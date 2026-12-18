@@ -54,6 +54,21 @@ describe("South African merchants", () => {
     expect(await categoryOf(row(description))).toBe(expected);
   });
 
+  it.each([
+    ["POS Purchase Checkershyper Edenv (400000*4321 08 Jul)", "groceries"],
+    ["Fuel Purchase Sample Motors (400000*4321 09 Jul)", "transport-fuel"],
+    ["FNB App Prepaid Airtime 0000000000", "airtime-data"],
+    ["Electricity Prepaid Electricity 00000000000", "electricity"],
+    ["DebiCheck Sample Home Loan 4000000001", "rent-home"],
+    ["FNB App Payment To Sample Friend (SAMPLEREF01)", "transfers"],
+    ["Internet Pmt To Sample Friend", "transfers"],
+    ["Send Money App Dr Send 0000000000", "transfers"],
+    ["Magtape Credit Sample Employer Salary", "income"],
+    ["ATM Cash 00000000 (400000*4321)", "other"],
+  ])("FNB's %s is %s", async (description, expected) => {
+    expect(await categoryOf(row(description))).toBe(expected);
+  });
+
   it("matches whole words only", async () => {
     // "coffee" holds "fee"; "Spartan" holds "spar".
     expect(await categoryOf(row("Card Purchase: Spartan Tools"))).toBeNull();

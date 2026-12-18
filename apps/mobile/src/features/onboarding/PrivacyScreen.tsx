@@ -21,7 +21,7 @@ const JOURNEY: readonly { label: string; Icon: IconComponent; tile: string }[] =
 ];
 
 const PROMISES: readonly { title: string; detail: string; Icon: IconComponent }[] = [
-  { title: "No bank login. Ever.", detail: "We never ask for your Capitec PIN or password.", Icon: BankIcon },
+  { title: "No bank login. Ever.", detail: "We never ask for your bank PIN or password.", Icon: BankIcon },
   {
     title: "Processed on your phone",
     detail: "Reading, sorting and AI all happen on this device.",

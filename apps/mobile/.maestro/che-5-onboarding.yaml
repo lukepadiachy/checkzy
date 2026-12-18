@@ -21,7 +21,7 @@ appId: za.co.checkzy.app
 - assertVisible: "Your statements never leave your phone."
 - tapOn: "Sounds good"
 - tapOn: "Continue"
-- assertVisible: "Add your first Capitec statement"
+- assertVisible: "Add your first statement"
 - tapOn: "Skip for now"
 - assertVisible: "Nothing to check yet"
 - assertVisible: "Import statement"

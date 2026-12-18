@@ -1,10 +1,7 @@
 import type { CycleFees } from "@checkzy/core";
 import { BankIcon, Card, formatRand, IconTile, ListRow } from "@checkzy/ui";
 
-/** Capitec is the only bank Checkzy reads so far (statement-parsers); the label follows it. */
-const BANK_NAME = "Capitec";
-
-/** The bank fees card: this cycle, and the last three cycles together. */
+/** The bank fees card, every bank together: this cycle, and the last three cycles. */
 export function BankFeesCard({ fees }: { fees: CycleFees }) {
   return (
     <Card>
@@ -15,7 +12,7 @@ export function BankFeesCard({ fees }: { fees: CycleFees }) {
               <BankIcon />
             </IconTile>
           }
-          title={<span id="bank-fees-title">{BANK_NAME} fees this cycle</span>}
+          title={<span id="bank-fees-title">Bank fees this cycle</span>}
           subtitle={`${formatRand(fees.lastThreeCycles.cents)} over the last 3 months`}
           trailing={
             <span className="font-display font-bold whitespace-nowrap tabular-nums">
