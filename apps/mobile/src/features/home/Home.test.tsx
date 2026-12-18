@@ -134,9 +134,9 @@ describe("Home: populated (the ticket example, 16 December, payday the 25th)", (
     ]);
   });
 
-  it("shows Capitec fees this cycle and over the last 3 months", async () => {
+  it("shows bank fees this cycle and over the last 3 months", async () => {
     await homeWithSample();
-    const card = sectionOf(await screen.findByText("Capitec fees this cycle"));
+    const card = sectionOf(await screen.findByText("Bank fees this cycle"));
 
     expect(card.getByText("R27.50")).toBeInTheDocument();
     expect(card.getByText("R82.50 over the last 3 months")).toBeInTheDocument();

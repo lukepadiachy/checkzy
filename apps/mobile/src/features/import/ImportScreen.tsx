@@ -30,7 +30,7 @@ export function ImportScreen({ onBack, onBrowse }: { onBack: () => void; onBrows
           <h2 id="choose-pdf" className="font-display text-heading font-bold">
             Choose a statement PDF
           </h2>
-          <p className="text-meta text-muted">From Downloads, or share it straight from the Capitec app</p>
+          <p className="text-meta text-muted">From Downloads, or share it straight from your bank's app</p>
           <Button fullWidth={false} onClick={onBrowse} className="mt-1 px-6">
             Browse files
           </Button>
@@ -41,13 +41,15 @@ export function ImportScreen({ onBack, onBrowse }: { onBack: () => void; onBrows
             Supported banks
           </h2>
           <Card className="flex flex-col px-4 py-2">
-            <div className="flex min-h-12 items-center justify-between border-b border-line">
-              <span className="text-body font-bold">Capitec</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-1 text-caption font-bold text-primary">
-                <CheckIcon aria-hidden="true" className="size-3.5" />
-                Supported
-              </span>
-            </div>
+            {Object.values(BANK_NAMES).map((bank) => (
+              <div key={bank} className="flex min-h-12 items-center justify-between border-b border-line">
+                <span className="text-body font-bold">{bank}</span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-1 text-caption font-bold text-primary">
+                  <CheckIcon aria-hidden="true" className="size-3.5" />
+                  Supported
+                </span>
+              </div>
+            ))}
             <ul aria-label="Coming soon" className="flex flex-wrap gap-2 py-3">
               {COMING_SOON_BANKS.map((bank) => (
                 <li key={bank} className="rounded-full bg-line px-3 py-1.5 text-meta font-semibold text-muted">

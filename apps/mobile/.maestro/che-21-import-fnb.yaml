@@ -1,0 +1,40 @@
+# CHE-21 main journey with a SYNTHETIC statement: Import lists FNB as supported -> the 1-month FNB fake ->
+# "Sharp, all imported." -> Home has the dashboard -> Settings lists the FNB statement -> the same file again is refused.
+# Precondition: the synthetic fixture is in the emulator's Downloads (clearState does not remove it):
+#   adb -s emulator-5554 push packages/statement-parsers/fixtures/fnb-1-month.fake.pdf /sdcard/Download/
+#   maestro --device emulator-5554 test apps/mobile/.maestro/che-21-import-fnb.yaml
+appId: za.co.checkzy.app
+---
+- launchApp:
+    clearState: true
+- tapOn: "Get started"
+- tapOn: "Sounds good"
+- tapOn: "Continue"
+- tapOn: "Skip for now"
+- tapOn: "Import statement"
+- assertVisible: "FNB"
+- tapOn: "Browse files"
+- tapOn: "fnb-1-month.fake.pdf"
+- extendedWaitUntil:
+    visible: "Sharp, all imported."
+    timeout: 15000
+- assertVisible: ".*transactions · 1 Nov → 30 Nov 2026 · FNB"
+- assertVisible: "FNB fees"
+- assertVisible: ".*R136[.]40"
+- tapOn: "Go to Home"
+- extendedWaitUntil:
+    visible: "Safe to spend"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Bank fees this cycle"
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "FNB · Nov → Nov 2026"
+- tapOn: "Home"
+- scrollUntilVisible:
+    element: "Import statement"
+    direction: UP
+- tapOn: "Import statement"
+- tapOn: "Browse files"
+- tapOn: "fnb-1-month.fake.pdf"
+- assertVisible: "You've already imported this one"

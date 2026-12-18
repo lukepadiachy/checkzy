@@ -23,7 +23,7 @@ async function walkToPayday(user: ReturnType<typeof userEvent.setup>) {
 async function walkToFirstImport(user: ReturnType<typeof userEvent.setup>) {
   await walkToPayday(user);
   await user.click(screen.getByRole("button", { name: "Continue" }));
-  await screen.findByRole("heading", { level: 1, name: "Add your first Capitec statement" });
+  await screen.findByRole("heading", { level: 1, name: "Add your first statement" });
 }
 
 function pdfInput(): HTMLInputElement {
@@ -101,7 +101,7 @@ describe("My payday sets the cycle (today is 3 December 2026)", () => {
     await walkToPayday(user);
     await user.click(screen.getByRole("radio", { name: "Last working day of the month" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("heading", { level: 1, name: "Add your first Capitec statement" });
+    await screen.findByRole("heading", { level: 1, name: "Add your first statement" });
     expect(await container.settings.get("payday")).toBe("last-working-day");
 
     await user.click(screen.getByRole("button", { name: "Back" }));
@@ -249,7 +249,7 @@ describe("I can skip the first import", () => {
     await user.click(screen.getByRole("button", { name: "Skip for now" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong saving your setup");
-    expect(screen.getByRole("heading", { level: 1, name: "Add your first Capitec statement" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Add your first statement" })).toBeInTheDocument();
   });
 });
 
@@ -288,7 +288,7 @@ describe("I can import straight away", () => {
 
     await user.upload(pdfInput(), []);
 
-    expect(screen.getByRole("heading", { level: 1, name: "Add your first Capitec statement" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Add your first statement" })).toBeInTheDocument();
     expect(importStatement).not.toHaveBeenCalled();
     expect(await container.settings.get("onboardingComplete")).toBeNull();
   });

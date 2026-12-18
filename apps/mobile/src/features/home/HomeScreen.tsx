@@ -115,7 +115,7 @@ function Empty({ onImport }: { onImport: () => void }) {
         Nothing to check yet
       </h1>
       <p className="text-body text-muted">
-        Import a Capitec statement and Checkzy will show where your money went, and what's quietly draining it.
+        Import a Capitec or FNB statement and Checkzy will show where your money went, and what's quietly draining it.
       </p>
       <Button fullWidth={false} onClick={onImport} className="mt-2 px-8">
         <UploadIcon aria-hidden="true" className="size-5" />

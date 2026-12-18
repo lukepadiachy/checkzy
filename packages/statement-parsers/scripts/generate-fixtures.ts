@@ -1,4 +1,4 @@
-// Writes the SYNTHETIC fixtures (invented data, Capitec's layout): pnpm --filter @checkzy/statement-parsers fixtures
+// Writes the SYNTHETIC fixtures (invented data, Capitec's and FNB's layouts): pnpm --filter @checkzy/statement-parsers fixtures
 import { PDFDocument, StandardFonts, type PDFFont, type PDFPage } from "@cantoo/pdf-lib";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -342,6 +342,117 @@ async function capitecStatement(account: Account, from: string, to: string, rows
   return document.save({ useObjectStreams: false });
 }
 
+/* ---------- FNB ---------- */
+
+type FnbRow = {
+  readonly day: number;
+  /** Empty when FNB draws it as a picture, as newer PDFs do for fee names. */
+  readonly description: string;
+  readonly reference?: string;
+  readonly amount: number; // cents, negative is money out
+  readonly isFee?: boolean;
+};
+
+function generateFnbRows(): FnbRow[] {
+  const random = prng(61);
+  const rows: FnbRow[] = [];
+  for (let day = 1; day <= 30; day += 1) {
+    const add = (description: string, amount: number, extra: Partial<FnbRow> = {}) => rows.push({ day, description, amount, ...extra });
+    if (day === 1) {
+      add("DebiCheck Sample Home Loans 4000000001", -650_000);
+      add("Internal Debit Order Sample Life Cover", -45_000);
+      add("#Monthly Account Fee", -11_000, { isFee: true });
+    }
+    if (day === 4) add("FNB App Prepaid Airtime 0000000000", -9_900);
+    if (day === 5) add("Electricity Prepaid Electricity 00000000000", -50_000);
+    if (day === 8) add("ATM Cash 00000000", -50_000, { reference: "400000*4321" });
+    // More than the balance, so the account is overdrawn until payday.
+    if (day === 20) add("FNB App Payment To Sample Landlord", -700_000, { reference: "Sample Rent" });
+    if (day === 22) add("Schd Trxn No Av Bal Pmt To Sample Levies", 0);
+    if (day === 25) add("Magtape Credit Sample Employer Salary", 1_845_000);
+    if (day % 7 === 2) add("FNB App Payment To Sample Friend", -cents(random, 100, 400), { reference: "SAMPLEREF01" });
+    if (day % 2 === 0) {
+      const shop = pick(random, CARD_SHOPS);
+      add(`POS Purchase ${shop.name}`, -cents(random, shop.min, shop.max / 2), {
+        reference: `400000*4321 ${String(Math.max(1, day - 2)).padStart(2, "0")} Nov`,
+      });
+    }
+    if (day === 30) add("", -2_640, { isFee: true });
+  }
+  return rows;
+}
+
+const commas = (value: number) => rand(Math.abs(value)).replaceAll(" ", ",");
+
+async function fnbStatement(): Promise<Uint8Array> {
+  const account = "62000000000";
+  const document = await PDFDocument.create({ updateMetadata: false });
+  const w = new Writer(document, await fonts(document));
+  const rows = generateFnbRows();
+  const opening = 1_250_000;
+  const closing = rows.reduce((total, row) => total + row.amount, opening);
+  const sum = (keep: (row: FnbRow) => boolean) => rows.filter(keep).reduce((total, row) => total + row.amount, 0);
+  const marked = (value: number) => `${commas(value)} ${value < 0 ? "Dr" : "Cr"}`;
+  /** The amount, then its "Cr" as a run of its own; money out has no marker. */
+  const figure = (value: number, rightEdge: number, top: number) => {
+    w.right(commas(value), rightEdge, top, { size: 6.5 });
+    if (value > 0) w.text("Cr", rightEdge + 1, top, { size: 6.5 });
+  };
+  const tableHeader = (top: number) => {
+    w.text("Transactions in RAND (ZAR)", 11, top, { size: 7.5, bold: true });
+    w.text("Accrued", 548, top + 14, { size: 7.5 });
+    [["Date", 16], ["Description", 209], ["Amount", 437], ["Balance", 499], ["Bank", 554]].forEach(([label, x]) => {
+      w.text(String(label), Number(x), top + 23, { size: 7.5 });
+    });
+    w.text("Charges", 548, top + 32, { size: 7.5 });
+  };
+
+  w.newPage();
+  w.text("MS N NOBODY", 60, 132, { size: 9 });
+  w.text("fnb.co.za", 409, 139);
+  w.right(`FNB Sample Current Account : ${account}`, 582, 275);
+  w.right("Statement Period : 1 November 2026 to 30 November 2026", 582, 298);
+  w.right("Statement Date : 30 November 2026", 582, 307);
+  const charges: [string, number][] = [["Service Fees", sum((r) => r.isFee === true)], ["Cash Deposit Fees", 0], ["Cash Handling Fees", 0], ["Other Fees", 0]];
+  charges.forEach(([label, value], index) => {
+    w.text(label, 227, 332 + index * 9.4);
+    w.right(value === 0 ? "0.00" : marked(value), 428, 332 + index * 9.4);
+  });
+  w.text("Opening Balance", 20, 332);
+  w.right(marked(opening), 220, 332);
+  w.text("Closing Balance", 20, 341.4);
+  w.right(marked(closing), 220, 341.4);
+
+  tableHeader(385);
+  let top = 420;
+  let balance = opening;
+  for (const row of rows) {
+    if (top > 660) {
+      w.newPage();
+      tableHeader(25);
+      top = 60;
+    }
+    top += 9.8;
+    balance += row.amount;
+    w.text(`${String(row.day).padStart(2, "0")} Nov`, 12, top, { size: 6.5 });
+    if (row.description !== "") w.text(row.description, 38, top, { size: 6.5 });
+    if (row.reference !== undefined) w.text(row.reference, 309, top, { size: 6.5 });
+    figure(row.amount, 473, top);
+    figure(balance, 536, top);
+    // Accrued, not charged yet: it must never be read as money out.
+    if (row.description.startsWith("ATM Cash")) w.text("26.40", 568, top, { size: 6.5 });
+  }
+  w.text("Closing Balance", 45, top + 14, { bold: true });
+  w.right(`${commas(closing)}Cr`, 545, top + 14, { bold: true });
+  w.text("Turnover for Statement Period", 102, top + 33, { bold: true });
+  w.text(`No. Credit Transactions ${rows.filter((r) => r.amount > 0).length}`, 104, top + 42, { size: 7.5 });
+  w.right(marked(sum((r) => r.amount > 0)), 494, top + 42, { size: 7.5 });
+  w.text(`No. Debit Transactions ${rows.filter((r) => r.amount <= 0).length}`, 104, top + 52, { size: 7.5 });
+  w.right(marked(sum((r) => r.amount < 0)), 494, top + 52, { size: 7.5 });
+  w.text("First National Bank - a division of FirstRand Bank Limited. Sample fixture only.", 13, top + 100);
+  return document.save();
+}
+
 async function otherBankStatement(): Promise<Uint8Array> {
   const document = await PDFDocument.create({ updateMetadata: false });
   const w = new Writer(document, await fonts(document));
@@ -462,6 +573,7 @@ async function main(): Promise<void> {
   const long = generateRows(ACCOUNTS.long, "2024-12-01", "2026-11-30");
   write("capitec-24-month.fake.pdf", await capitecStatement(ACCOUNTS.long, "2024-12-01", "2026-11-30", long));
 
+  write("fnb-1-month.fake.pdf", await fnbStatement());
   write("other-bank.fake.pdf", await otherBankStatement());
   write("scanned-image.fake.pdf", await scannedStatement());
 }

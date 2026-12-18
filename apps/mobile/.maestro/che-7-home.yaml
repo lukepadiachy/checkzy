@@ -49,7 +49,7 @@ appId: za.co.checkzy.app
 - scrollUntilVisible:
     element: "CheckersPaid 7 timesR.*"
 - scrollUntilVisible:
-    element: "Capitec fees this cycle"
+    element: "Bank fees this cycle"
 - assertVisible: "R82.50 over the last 3 months"
 
 # Spent more than came in.

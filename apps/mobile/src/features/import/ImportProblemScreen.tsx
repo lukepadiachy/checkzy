@@ -29,7 +29,7 @@ function copyFor(reason: ProblemReason, existing: Statement | null): Copy {
     case "unsupported":
       return {
         title: "We can't read this file yet",
-        body: "Checkzy reads Capitec PDF statements for now. This looks like another bank's statement, or a scanned image.",
+        body: "Checkzy reads Capitec and FNB bank account statements (PDF) for now. This looks like another bank's statement, a credit card statement or a scanned image.",
         tone: "amber",
         icon: fileIcon,
       };
@@ -38,12 +38,12 @@ function copyFor(reason: ProblemReason, existing: Statement | null): Copy {
     case "totals-mismatch":
       return {
         title: "This statement didn't add up",
-        body: "We read it, but the totals didn't match the statement's own, so nothing was saved. Download it again from the Capitec app and try once more.",
+        body: "We read it, but the totals didn't match the statement's own, so nothing was saved. Download it again from your bank's app and try once more.",
         tone: "amber",
         icon: warning,
       };
     case "too-large":
-      return { title: "This file is too big", body: "Statements are much smaller than this. Choose the PDF from the Capitec app.", tone: "amber", icon: fileIcon };
+      return { title: "This file is too big", body: "Statements are much smaller than this. Choose the PDF from your bank's app.", tone: "amber", icon: fileIcon };
     case "unreadable":
       return { title: "We couldn't read this PDF", body: "The file may be damaged or incomplete. Download it again and try once more.", tone: "amber", icon: fileIcon };
     case "failed":

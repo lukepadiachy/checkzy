@@ -16,7 +16,7 @@ Drop in your bank statement and it shows you:
 Your statements **never leave your phone**. There's no bank login, no server, and no tracking.
 Even the optional AI runs on the device.
 
-> **Status:** early development (v1 in progress). Capitec statements come first; other banks follow.
+> **Status:** early development (v1 in progress). Reads Capitec and FNB statements; other banks follow.
 
 ---
 
@@ -40,7 +40,7 @@ These are the v1 designs. All 19 screens, plus the app icon and splash screen, a
 
 | | Feature | |
 |---|---|---|
-| 📄 | **Import a statement** | Pick a Capitec PDF or share it straight from the Capitec app |
+| 📄 | **Import a statement** | Pick a Capitec or FNB PDF, or share it straight from your bank's app |
 | 🏠 | **Payday dashboard** | Safe to spend per day, where it went, top merchants, bank fees |
 | 🔁 | **Subscription hunter** | Finds debit orders and subscriptions, flags price increases, duplicates and new charges |
 | 🏷️ | **Smart categories** | Fix one transaction and every transaction at that shop follows |

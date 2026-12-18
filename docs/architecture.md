@@ -59,7 +59,7 @@ flowchart LR
     PORTS[[Ports<br/>StatementParser · TransactionRepository<br/>Categoriser · EmbeddingService · LlmService<br/>Clock · ModelStore · Notifier]]
   end
   subgraph Adapters["Adapters (packages)"]
-    PARSE[statement-parsers<br/>CapitecPdfParser]
+    PARSE[statement-parsers<br/>CapitecPdfParser, FnbPdfParser]
     CAT[categorisation<br/>rules · SA merchant list · pipeline]
     DB[db<br/>Drizzle + SQLCipher repositories]
     AI[ai<br/>TS facade · web impl]
@@ -123,7 +123,7 @@ flowchart LR
 **Import statement**
 1. A PDF arrives (share target or picker), then `ImportStatement`.
 2. `pdfWorker.extract(bytes)` returns text items with positions.
-3. `ParserRegistry.detect()` picks `CapitecPdfParser`, which returns `RawTransaction[]`.
+3. `ParserRegistry.detect()` picks the bank's parser (`CapitecPdfParser` or `FnbPdfParser`), which returns `RawTransaction[]`.
 4. `dedupe` checks the statement fingerprint (hash of account, period and totals), which triggers the duplicate screen if it matches.
 5. `CategoriseTransactions` runs the pipeline:
    1. `UserRuleCategoriser` (the "apply to all Kwikspar" rules)
@@ -159,7 +159,7 @@ Code: `packages/core/src/domain/recurring.ts` (detection) and `subscriptions.ts`
 | Weekends and SA public holidays | A charge on the working day before or after the expected date always matches, however far that is (Good Friday to Tuesday is 4 days). |
 | Skipped period | One missed period inside a series is allowed; two in a row end it. |
 | Amount stability | Each charge within 50% of the next (otherwise it is something else); within 2% or R1 counts as the same price. |
-| Debit order markers | Capitec's "Debit Order:" and "Recurring Card Purchase:" prefixes. A marked charge counts from its first occurrence. |
+| Debit order markers | Capitec's "Debit Order:" and "Recurring Card Purchase:" prefixes; FNB's "DebiCheck", "Internal Debit Order" and "Magtape Debit". A marked charge counts from its first occurrence. |
 | Minimum occurrences | Unmarked: weekly 4, monthly 3, yearly 2. Marked monthly: 1. |
 | Not a shop you visit often | Unmarked series must hold at least half of that merchant's charges in its time span, and change price at most once. Checkers (often, varying amounts) fails. |
 | Lapsed | Two expected charges missed (one, for yearly) by the newest row in the history: left off the list unless the user cancelled or ignored it. |
@@ -286,6 +286,7 @@ checkzy/
 │   │   └── src/{domain,usecases,ports}/
 │   ├── statement-parsers/              # StatementParser implementations + ParserRegistry
 │   │   ├── src/capitec/
+│   │   ├── src/fnb/
 │   │   └── fixtures/                   # REDACTED statements only (real ones gitignored)
 │   ├── categorisation/                 # pipeline, user rules, SA merchant dictionary (JSON)
 │   ├── db/                             # Drizzle schema, drizzle-kit migrations, repositories

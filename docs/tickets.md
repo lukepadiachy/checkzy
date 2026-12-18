@@ -54,6 +54,10 @@ Order = dependency order. Setup tickets 1–4 come first. After that, features
 - Logic: file picker and **"Share to Checkzy" from the Capitec app** (share target). pdfjs worker. `CapitecPdfParser` (includes the **parser spike**). Password-protected PDFs. Duplicate detection by statement fingerprint. Categorising with user rules + the South African merchant dictionary. Progress steps.
 - **Test it:** parser unit tests against 3+ redacted real statements (exact row count and totals match the statement). Each error state can be reproduced (password, other bank's PDF, same file twice). Maestro: share a PDF into the app, see the result screen with the right transaction count.
 
+### CHE-21: Import an FNB statement
+- Logic: `FnbPdfParser` for FNB bank accounts (credit card statements have another layout and are refused). Same import flow, totals check and duplicate detection as CHE-6. FNB wording for merchants, categories and debit orders.
+- **Test it:** parser unit tests against the synthetic `fnb-1-month.fake.pdf`. Maestro: import it, Home and Settings show it, the same file again is refused.
+
 ### CHE-7: Home dashboard (payday cycle)
 - Screens: [09 Home](https://claude.ai/artifact/Puqq3QEdhCRSu9jnSgFBQk#artboard-Home) · [09 Home dark](https://claude.ai/artifact/Puqq3QEdhCRSu9jnSgFBQk#artboard-HomeDark) · [10 Empty](https://claude.ai/artifact/Puqq3QEdhCRSu9jnSgFBQk#artboard-HomeEmpty)
 - Logic: `ComputeCycleSummary`: income, spent, safe-to-spend per day, days to payday, category breakdown with change vs the last cycle, top merchants, Capitec fees for the cycle and quarter, subscriptions callout totals.

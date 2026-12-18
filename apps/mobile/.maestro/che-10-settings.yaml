@@ -135,9 +135,11 @@ appId: za.co.checkzy.app
     element: "Make last backup 45 days old"
     centerElement: true
 - tapOn: "Make last backup 45 days old"
-- extendedWaitUntil:
-    visible: "Last backup set to 45 days ago"
-    timeout: 5000
+# The result shows above the buttons: on a small screen, scroll back up to it.
+- scrollUntilVisible:
+    element: "Last backup set to 45 days ago"
+    direction: UP
+    timeout: 10000
 - tapOn: "Home"
 - tapOn: "Settings"
 - extendedWaitUntil:

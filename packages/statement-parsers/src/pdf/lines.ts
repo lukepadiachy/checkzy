@@ -24,3 +24,20 @@ export function toLines(page: StatementPage): TextLine[] {
 export function rightEdge(item: PositionedText): number {
   return item.x + item.width;
 }
+
+/** The value printed after a label on the same line ("Opening Balance:  R1 234.56"). */
+export function valueAfter<T>(lines: readonly TextLine[], label: RegExp, parse: (text: string) => T | null): T | null {
+  for (const { items } of lines) {
+    for (const [index, item] of items.entries()) {
+      const match = label.exec(item.text);
+      if (match === null) continue;
+      const rest = item.text.slice(match[0].length).trim();
+      const inline = rest === "" ? null : parse(rest);
+      if (inline !== null) return inline;
+      const next = items[index + 1];
+      const parsed = next === undefined ? null : parse(next.text);
+      if (parsed !== null) return parsed;
+    }
+  }
+  return null;
+}

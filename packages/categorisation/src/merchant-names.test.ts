@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { merchantName } from "./merchant-names";
 
-/* Synthetic descriptions in Capitec's format; no real statement text. */
+/* Synthetic descriptions in Capitec's and FNB's formats; no real statement text. */
 
 describe("merchantName", () => {
   it.each([
@@ -28,6 +28,19 @@ describe("merchantName", () => {
     ["DEBIT ORDER SAMPLE INSURANCE 0000000", "Sample Insurance"],
     ["Sample Corner Cafe", "Sample Corner Cafe"],
   ])("an unknown merchant: %s is %s", (description, name) => {
+    expect(merchantName(description)).toBe(name);
+  });
+
+  it.each([
+    ["POS Purchase Checkershyper Edenv (400000*4321 08 Jul)", "Checkers"],
+    ["POS Purchase Sample Grocer Rosebank (400000*4321 02 Nov)", "Sample Grocer"],
+    ["Fuel Purchase Engen Sandton (400000*4321 09 Jul)", "Engen"],
+    ["FNB App Payment To Sample Friend (SAMPLEREF01)", "Sample Friend"],
+    ["Internet Trf From Sample Savings", "Sample Savings"],
+    ["DebiCheck Sample Home Loans 4000000001", "Sample Home Loans"],
+    ["Internal Debit Order Sample Life Cover", "Sample Life Cover"],
+    ["Magtape Credit Sample Employer Salary", "Sample Employer Salary"],
+  ])("an FNB description: %s is %s", (description, name) => {
     expect(merchantName(description)).toBe(name);
   });
 

@@ -1,9 +1,9 @@
 // @vitest-environment node
-// LOCAL ONLY: checks the real Capitec statement on this machine; skipped when absent (CI). Prints booleans only.
+// LOCAL ONLY: checks a real statement on this machine, from any supported bank; skipped when absent (CI). Prints booleans only.
 import { createRuleCategoriser, merchantNormaliser } from "@checkzy/categorisation";
 import { createStatementImporter, type ParsedStatement, type StatementPage } from "@checkzy/core";
 import { createTestStore } from "@checkzy/db/testing";
-import { CapitecPdfParser, extractPages } from "@checkzy/statement-parsers";
+import { CAPITEC_BANK_ID, createStatementParsers, extractPages } from "@checkzy/statement-parsers";
 import { openPdfInNode } from "@checkzy/statement-parsers/testing";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -17,7 +17,7 @@ const TARGET_RATE = 0.9;
 const sumOf = (parsed: ParsedStatement, keep: (row: ParsedStatement["rows"][number]) => boolean) =>
   parsed.rows.filter(keep).reduce((total, row) => total + row.amount.cents, 0);
 
-// Independent count of dated lines under each "Transaction History" header, without the parser.
+// Capitec only: independent count of dated lines under each "Transaction History" header, without the parser.
 function countTableRows(pages: readonly StatementPage[]): number {
   let count = 0;
   for (const page of pages) {
@@ -36,20 +36,19 @@ function countTableRows(pages: readonly StatementPage[]): number {
   return count;
 }
 
-describe.skipIf(!existsSync(STATEMENT))("the real Capitec statement (local only, booleans only)", () => {
+describe.skipIf(!existsSync(STATEMENT))("the real statement (local only, booleans only)", () => {
   let pages: StatementPage[];
   let parsed: ParsedStatement;
 
   beforeAll(async () => {
     pages = await extractPages(openPdfInNode, new Uint8Array(readFileSync(STATEMENT)));
-    parsed = new CapitecPdfParser().parse(pages);
+    const parser = createStatementParsers().find((candidate) => candidate.canParse(pages));
+    if (parser === undefined) throw new Error("No parser recognises this statement");
+    parsed = parser.parse(pages);
   });
 
-  it("is recognised as Capitec", () => {
-    expect(new CapitecPdfParser().canParse(pages)).toBe(true);
-  });
-
-  it("transaction count equals the dated rows in the statement's Transaction History", () => {
+  it("transaction count equals the dated rows in the statement's Transaction History", ({ skip }) => {
+    skip(parsed.bankId !== CAPITEC_BANK_ID);
     const matches = parsed.statementLineCount === countTableRows(pages);
     expect(matches).toBe(true);
   });
@@ -94,7 +93,7 @@ describe.skipIf(!existsSync(STATEMENT))("the real Capitec statement (local only,
     const store = createTestStore({ merchants: merchantNormaliser });
     const importer = createStatementImporter({
       extractor: { extract: (bytes, options) => extractPages(openPdfInNode, bytes, options) },
-      parsers: [new CapitecPdfParser()],
+      parsers: createStatementParsers(),
       loadCategoriser: () => Promise.resolve(createRuleCategoriser()),
       hasher: webCryptoHasher,
       statements: store.statements,

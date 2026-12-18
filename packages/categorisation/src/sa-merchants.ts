@@ -1,9 +1,9 @@
 import type { DefaultCategoryId } from "@checkzy/core";
 
-/** SA merchants and Capitec description patterns by category; whole words, longest phrase wins ("uber eats" beats "uber"). */
+/** SA merchants, and Capitec and FNB description patterns, by category; whole words, longest phrase wins ("uber eats" beats "uber"). */
 export const SA_DICTIONARY: Readonly<Record<DefaultCategoryId, readonly string[]>> = {
   groceries: [
-    "checkers", "checkers hyper", "shoprite", "usave", "pick n pay", "pnp", "picknpay", "woolworths", "woolies",
+    "checkers", "checkers hyper", "checkershyper", "shoprite", "usave", "pick n pay", "pnp", "picknpay", "woolworths", "woolies",
     "spar", "kwikspar", "superspar", "tops at spar", "food lovers", "food lover s market", "fruit and veg city",
     "boxer", "ok foods", "ok grocer", "ok minimark", "cambridge food", "choppies", "oxford freshmarket",
     "makro", "game foodco", "save hyper", "grocer", "grocery", "supermarket", "butchery", "bakery",
@@ -85,6 +85,7 @@ export const SA_DICTIONARY: Readonly<Record<DefaultCategoryId, readonly string[]
     "immediate payment", "payshap", "transfer", "transfer to", "transfer from", "inter account",
     "send cash", "cash send", "instant money", "ewallet", "e wallet", "eft", "payment to",
     "payment from", "external payment", "own account", "pay a beneficiary", "beneficiary payment",
+    "send money", "internet pmt to", "internet trf to", "internet trf from",
   ],
   savings: [
     "savings", "save", "round up", "roundup", "live better", "fixed deposit", "flexible savings",

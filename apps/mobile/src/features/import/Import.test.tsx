@@ -17,7 +17,7 @@ import {
 const SLOW = { timeout: 5000 };
 
 // pdfjs's cold start (worker module, canvas) is paid here once, not inside a 5 s test; slow CI runners need the longer hook timeout.
-beforeAll(() => preloadFixturePages([FIXTURES.threeMonth, FIXTURES.octoberOverlap, FIXTURES.share, FIXTURES.otherBank, FIXTURES.scanned, FIXTURES.totalsMismatch]), 30_000);
+beforeAll(() => preloadFixturePages([FIXTURES.threeMonth, FIXTURES.octoberOverlap, FIXTURES.share, FIXTURES.otherBank, FIXTURES.scanned, FIXTURES.totalsMismatch, FIXTURES.fnb]), 30_000);
 
 function pdfInput(): HTMLInputElement {
   return screen.getByLabelText<HTMLInputElement>("Statement PDF");
@@ -34,7 +34,7 @@ async function importFixture(user: ReturnType<typeof userEvent.setup>, name: str
 }
 
 describe("05 Import statement", () => {
-  it("offers Browse files, lists Capitec as supported and the coming-soon banks", async () => {
+  it("offers Browse files, lists Capitec and FNB as supported and the coming-soon banks", async () => {
     const user = userEvent.setup();
     await openImport();
     const click = vi.spyOn(pdfInput(), "click");
@@ -43,8 +43,8 @@ describe("05 Import statement", () => {
 
     expect(click).toHaveBeenCalledOnce();
     expect(pdfInput()).toHaveAttribute("accept", "application/pdf");
-    expect(screen.getByText("Supported")).toBeInTheDocument();
-    expect(within(screen.getByRole("list", { name: "Coming soon" })).getAllByRole("listitem")).toHaveLength(6);
+    expect(screen.getAllByText("Supported").map((badge) => badge.previousElementSibling?.textContent)).toEqual(["Capitec", "FNB"]);
+    expect(within(screen.getByRole("list", { name: "Coming soon" })).getAllByRole("listitem")).toHaveLength(5);
     expect(screen.getByText("Read on your phone. Nothing is uploaded.")).toBeInTheDocument();
   });
 
@@ -148,6 +148,28 @@ describe("importing a 3-month statement from the file picker", () => {
 
     await screen.findByRole("heading", { level: 1, name: "Sharp, all imported." }, SLOW);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("importing an FNB statement", () => {
+  it("shows it as FNB with its own fees, and refuses the same file again", async () => {
+    const user = userEvent.setup();
+    const { container } = await openImport();
+
+    await importFixture(user, FIXTURES.fnb);
+
+    await screen.findByRole("heading", { level: 1, name: "Sharp, all imported." }, SLOW);
+    const saved = await container.transactions.count();
+    expect(screen.getByText(`${String(saved)} transactions · 1 Nov → 30 Nov 2026 · FNB`)).toBeInTheDocument();
+    expect(screen.getByText("FNB fees").parentElement).toHaveTextContent("R136.40");
+
+    await user.click(screen.getByRole("button", { name: "Go to Home" }));
+    await user.click(await screen.findByRole("button", { name: "Import statement" }));
+    await importFixture(user, FIXTURES.fnb);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "You've already imported this one" }, SLOW)).toBeInTheDocument();
+    expect(screen.getByText(/^FNB · 1 Nov → 30 Nov 2026 was imported/)).toBeInTheDocument();
+    expect(await container.transactions.count()).toBe(saved);
   });
 });
 
