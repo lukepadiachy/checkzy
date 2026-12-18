@@ -263,11 +263,14 @@ describe("data on disk", () => {
     await before.transactions.saveAll([aTransaction({ id: "t1", categoryId: null })]);
     await before.transactions.setCategory("t1", byUser("takeaways"));
     await before.settings.set("payday", "25");
+    // On the Node test driver this only closes the connection; Windows cannot delete the file while it is open.
+    await before.database.eraseAll();
 
     const after = createTestStore({ path });
 
     expect((await after.transactions.findById("t1"))?.categoryId).toBe("takeaways");
     expect(await after.settings.get("payday")).toBe("25");
     expect(await after.categories.list()).toHaveLength(16);
+    await after.database.eraseAll();
   });
 });
