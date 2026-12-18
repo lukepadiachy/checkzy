@@ -4,11 +4,13 @@ import { useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { useBackHandler } from "../../app/back-stack-context";
 import { useContainer } from "../../app/container-context";
+import { useAccountNames } from "../accounts/accounts";
 import { findCategory } from "./categories";
 import { CategorySheet } from "./CategorySheet";
 import { displayName } from "./display-name";
 import { formatFullDay } from "./format-day";
-import { useApplyToMerchant, useChangeCategory, useMerchantRuleStatus, useTransaction } from "./queries";
+import { OwnTransferBadge } from "./OwnTransferBadge";
+import { useApplyToMerchant, useChangeCategory, useMerchantRuleStatus, useOwnTransfers, useTransaction } from "./queries";
 import { TransactionRowTile } from "./TransactionRowTile";
 
 /** Back to the list underneath (keeping its filter and scroll), or to the list when opened from a deep link. */
@@ -75,6 +77,8 @@ function Detail({ transaction, onOpenChange, footer }: DetailProps) {
   const changeCategory = useChangeCategory(transaction.id);
   const name = displayName(transaction.description, merchants);
   const categoryLabel = findCategory(transaction.categoryId)?.label;
+  const accounts = useAccountNames();
+  const account = accounts.several ? accounts.nameOfStatement(transaction.statementId) : null;
 
   return (
     <BottomSheet
@@ -82,7 +86,7 @@ function Detail({ transaction, onOpenChange, footer }: DetailProps) {
       onOpenChange={onOpenChange}
       title={name}
       // Statements give a date but no time, so no time is shown.
-      description={formatFullDay(transaction.date)}
+      description={`${formatFullDay(transaction.date)}${account === null ? "" : ` · ${account}`}`}
       leading={<TransactionRowTile category={transaction.categoryId} />}
       trailing={<Amount cents={transaction.amount.cents} className="pt-1 text-title" />}
       footer={footer}
@@ -94,6 +98,8 @@ function Detail({ transaction, onOpenChange, footer }: DetailProps) {
           </h3>
           <p className="rounded-control bg-line/60 px-4 py-3 font-mono text-meta break-words text-text">{transaction.description}</p>
         </section>
+
+        <OwnTransferNote transaction={transaction} />
 
         <Card className="flex flex-wrap items-center gap-3 p-4">
           <div className="flex min-w-0 flex-1 flex-col">
@@ -136,6 +142,25 @@ function Detail({ transaction, onOpenChange, footer }: DetailProps) {
         }}
       />
     </BottomSheet>
+  );
+}
+
+/** Says Home leaves this row out, and how to undo a wrong match; nothing for any other row. */
+function OwnTransferNote({ transaction }: { transaction: Transaction }) {
+  const accounts = useAccountNames();
+  const match = useOwnTransfers().data?.get(transaction.id);
+  if (match === undefined) return null;
+  const other = accounts.nameOf(match.otherAccountId) ?? "other";
+  const moneyOut = transaction.amount.cents < 0;
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      <OwnTransferBadge />
+      <p className="text-meta text-muted">
+        {moneyOut ? `Moved to your ${other} account, so it isn't counted as spending.` : `Moved from your ${other} account, so it isn't counted as income.`}{" "}
+        {/* Transfers and Savings are the categories that match (core's own-transfers.ts). */}
+        Not right? Change the category to anything except Transfers or Savings.
+      </p>
+    </div>
   );
 }
 

@@ -37,6 +37,7 @@ function monthly(merchantKey: string, description: string, day: number, cents: r
         description,
         categoryId,
         merchantKey,
+        accountId: null,
       };
     })
     .filter((row) => row.date <= TODAY);
@@ -49,7 +50,7 @@ function designHistory(): Charge[] {
     ...monthly("virgin active", "Debit Order: Virgin Active", 1, [62_900, 62_900, 62_900, 62_900, 68_900, 68_900], "medical-health", true),
     ...spotify,
     duplicate,
-    { id: "s-apple", date: "2026-11-28", amount: money(-5_900), description: "Recurring Card Purchase: AppleCom Bill", categoryId: "subscriptions", merchantKey: "applecom bill" },
+    { id: "s-apple", date: "2026-11-28", amount: money(-5_900), description: "Recurring Card Purchase: AppleCom Bill", categoryId: "subscriptions", merchantKey: "applecom bill", accountId: null },
     ...monthly("showmax", "Recurring Card Purchase: Showmax", 5, Array(6).fill(9_900)),
     ...monthly("netflix", "Recurring Card Purchase: Netflix.Com", 18, Array(5).fill(19_900)),
     ...monthly("dstv", "Debit Order: DStv", 1, Array(6).fill(47_900), "entertainment", true),
@@ -144,6 +145,7 @@ describe("totals (design 14)", () => {
       description: "Debit Order: Planet Fitness",
       categoryId: "medical-health",
       merchantKey: "planet fitness",
+      accountId: null,
     }));
     const lapsed = detectRecurring([...designHistory(), ...gym], OPTIONS).find((item) => item.id === "planet fitness");
     expect(lapsed?.lapsed).toBe(true);

@@ -59,10 +59,18 @@ describe("recurringFlags", () => {
 
 describe("statementEndsText", () => {
   it("names the day and month in the same year", () => {
-    expect(statementEndsText("2026-11-30", "2026-12-16")).toBe("Your statement ends 30 Nov.");
+    expect(statementEndsText([{ account: null, end: "2026-11-30" }], "2026-12-16")).toBe("Your statement ends 30 Nov.");
   });
 
   it("adds the year when the statement is from another year", () => {
-    expect(statementEndsText("2025-12-31", "2026-01-15")).toBe("Your statement ends 31 Dec 2025.");
+    expect(statementEndsText([{ account: null, end: "2025-12-31" }], "2026-01-15")).toBe("Your statement ends 31 Dec 2025.");
+  });
+
+  it("names the account when there are several", () => {
+    const fnb = { account: "FNB", end: "2026-11-30" };
+    expect(statementEndsText([fnb], "2026-12-16")).toBe("Your FNB statement ends 30 Nov.");
+    expect(statementEndsText([fnb, { account: "Capitec", end: "2026-12-01" }], "2026-12-16")).toBe(
+      "Your FNB and Capitec statements are out of date.",
+    );
   });
 });

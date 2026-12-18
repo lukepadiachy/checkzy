@@ -2,6 +2,7 @@ import {
   ALL_TRANSACTIONS,
   isCategorySource,
   money,
+  type AccountId,
   type Categorisation,
   type CategoryFilter,
   type IsoDate,
@@ -17,7 +18,8 @@ import {
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
 import { storedMerchantKey } from "../merchant-keys";
 import type { CheckzyDatabase } from "../proxy";
-import { transactions } from "../schema";
+import { statements, transactions } from "../schema";
+import { accountIdSql } from "./account-id";
 
 type TransactionRow = typeof transactions.$inferSelect;
 
@@ -130,8 +132,13 @@ function searchCondition(search: TransactionSearch): SQL | undefined {
   }
 }
 
+function accountCondition(accountId: AccountId | undefined): SQL | undefined {
+  if (accountId === undefined) return undefined;
+  return sql`${transactions.statementId} IN (SELECT ${statements.id} FROM ${statements} WHERE ${accountIdSql} = ${accountId})`;
+}
+
 function filterCondition(filter: TransactionFilter): SQL | undefined {
-  return and(categoryCondition(filter.category), searchCondition(filter.search));
+  return and(categoryCondition(filter.category), searchCondition(filter.search), accountCondition(filter.accountId));
 }
 
 function setCategoryValues(categorisation: Categorisation | null) {
@@ -232,9 +239,12 @@ export function createTransactionRepository(
       return row?.rowCount ?? 0;
     },
 
-    async countUncategorised() {
+    async countUncategorised(accountId) {
       const db = await getDb();
-      const [row] = await db.select({ rowCount: count() }).from(transactions).where(isNull(transactions.categoryId));
+      const [row] = await db
+        .select({ rowCount: count() })
+        .from(transactions)
+        .where(and(isNull(transactions.categoryId), accountCondition(accountId)));
       return row?.rowCount ?? 0;
     },
 

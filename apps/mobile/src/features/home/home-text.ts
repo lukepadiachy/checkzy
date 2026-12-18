@@ -36,11 +36,23 @@ export function whereItWentSummary(breakdown: SpendingBreakdown): string | null 
   return breakdown.grewMost === null ? biggest : `${biggest} ${categoryLabel(breakdown.grewMost.categoryId)} grew the most.`;
 }
 
-/** "Your statement ends 30 Nov.", with the year when it is not this year ("30 Nov 2025"). */
-export function statementEndsText(end: IsoDate, today: IsoDate): string {
+/** An out-of-date account: its name (null when the user has only one) and its newest statement's last day. */
+export interface StaleStatement {
+  readonly account: string | null;
+  readonly end: IsoDate;
+}
+
+/** "Your statement ends 30 Nov.", "Your FNB statement ends 30 Nov 2025." or "Your FNB and Capitec statements are out of date." */
+export function statementEndsText(stale: readonly StaleStatement[], today: IsoDate): string {
+  const [only] = stale;
+  if (only === undefined || stale.length > 1) {
+    const names = stale.flatMap(({ account }) => account ?? []);
+    return `Your ${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""} statements are out of date.`;
+  }
+  const { account, end } = only;
   const year = end.slice(0, 4);
   const date = year === today.slice(0, 4) ? formatDayMonth(end) : `${formatDayMonth(end)} ${year}`;
-  return `Your statement ends ${date}.`;
+  return `Your ${account === null ? "" : `${account} `}statement ends ${date}.`;
 }
 
 /** Two letters for the merchant tile: "Checkers" is "Ch", "Uber Eats" is "Ue". */

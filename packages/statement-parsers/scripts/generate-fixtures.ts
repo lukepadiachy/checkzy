@@ -384,11 +384,13 @@ function generateFnbRows(): FnbRow[] {
 
 const commas = (value: number) => rand(Math.abs(value)).replaceAll(" ", ",");
 
-async function fnbStatement(): Promise<Uint8Array> {
+/** The other side of capitec-3-month's R157.97 payment on 30 Nov: money moved between the user's own accounts. */
+const FNB_TRANSFER_IN: FnbRow = { day: 30, description: "FNB App Payment From Sample Nobody", amount: 15_797 };
+
+async function fnbStatement(rows: readonly FnbRow[]): Promise<Uint8Array> {
   const account = "62000000000";
   const document = await PDFDocument.create({ updateMetadata: false });
   const w = new Writer(document, await fonts(document));
-  const rows = generateFnbRows();
   const opening = 1_250_000;
   const closing = rows.reduce((total, row) => total + row.amount, opening);
   const sum = (keep: (row: FnbRow) => boolean) => rows.filter(keep).reduce((total, row) => total + row.amount, 0);
@@ -573,7 +575,8 @@ async function main(): Promise<void> {
   const long = generateRows(ACCOUNTS.long, "2024-12-01", "2026-11-30");
   write("capitec-24-month.fake.pdf", await capitecStatement(ACCOUNTS.long, "2024-12-01", "2026-11-30", long));
 
-  write("fnb-1-month.fake.pdf", await fnbStatement());
+  write("fnb-1-month.fake.pdf", await fnbStatement(generateFnbRows()));
+  write("fnb-own-transfer.fake.pdf", await fnbStatement([...generateFnbRows(), FNB_TRANSFER_IN]));
   write("other-bank.fake.pdf", await otherBankStatement());
   write("scanned-image.fake.pdf", await scannedStatement());
 }

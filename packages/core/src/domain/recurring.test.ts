@@ -15,7 +15,7 @@ let sequence = 0;
 
 function charge(date: string, cents: number, merchantKey: string, description: string, categoryId: string | null = "subscriptions"): Charge {
   sequence += 1;
-  return { id: `c-${String(sequence).padStart(4, "0")}`, date, amount: money(-cents), description, categoryId, merchantKey };
+  return { id: `c-${String(sequence).padStart(4, "0")}`, date, amount: money(-cents), description, categoryId, merchantKey, accountId: null };
 }
 
 /** The 1st of each month from Jul to Dec 2026, moved to the next working day like a real debit order run. */

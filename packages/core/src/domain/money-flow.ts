@@ -6,8 +6,8 @@ import type { Transaction } from "./transaction";
  * - Fee: a row in the bank-fees category (CHE-6 stores the fee part of a payment as its own row).
  * - Spending: every other row that takes money out, transfers and savings included (money that left
  *   the account), fees excluded, the same as "Money out" on 07 Import result.
- * - Income: every other row that brings money in. Statements do not mark transfers between the
- *   user's own accounts, so those still count as income.
+ * - Income: every other row that brings money in.
+ * Home leaves out transfers between the user's own accounts (own-transfers.ts) before it totals anything.
  */
 
 export const BANK_FEES_CATEGORY = "bank-fees";

@@ -1,0 +1,79 @@
+# CHE-22 main journey with SYNTHETIC statements: import Capitec, then FNB -> Home splits the fees by bank -> Transactions
+# marks the R157.97 moved between the two accounts and filters by account -> Subscriptions flags a debit order paid from
+# both -> Settings groups the statements, and deleting the Capitec one leaves FNB's.
+# Precondition: both synthetic fixtures are in the emulator's Downloads (clearState does not remove them):
+#   adb -s emulator-5554 push packages/statement-parsers/fixtures/capitec-3-month.fake.pdf /sdcard/Download/
+#   adb -s emulator-5554 push packages/statement-parsers/fixtures/fnb-own-transfer.fake.pdf /sdcard/Download/
+#   maestro --device emulator-5554 test apps/mobile/.maestro/che-22-two-banks.yaml
+appId: za.co.checkzy.app
+---
+- launchApp:
+    clearState: true
+- tapOn: "Get started"
+- tapOn: "Sounds good"
+- tapOn: "Continue"
+- tapOn: "Skip for now"
+- tapOn: "Import statement"
+- tapOn: "Browse files"
+- scrollUntilVisible:
+    element: "capitec-3-month.fake.pdf"
+- tapOn: "capitec-3-month.fake.pdf"
+- extendedWaitUntil:
+    visible: "Sharp, all imported."
+    timeout: 15000
+- tapOn: "Go to Home"
+- extendedWaitUntil:
+    visible: "Safe to spend"
+    timeout: 10000
+- tapOn:
+    text: "Import statement"
+    index: 0
+- tapOn: "Browse files"
+- scrollUntilVisible:
+    element: "fnb-own-transfer.fake.pdf"
+- tapOn: "fnb-own-transfer.fake.pdf"
+- extendedWaitUntil:
+    visible: "Sharp, all imported."
+    timeout: 15000
+- tapOn: "Go to Home"
+- extendedWaitUntil:
+    visible: "Safe to spend"
+    timeout: 10000
+- assertVisible: "Your .* statements are out of date."
+- scrollUntilVisible:
+    element: "R136.40 over the last 3 months"
+# Both sides of the transfer are marked; the filter then shows one bank at a time.
+- tapOn: "Transactions"
+- extendedWaitUntil:
+    visible: "All accounts"
+    timeout: 10000
+- tapOn: "Search merchants or amounts"
+- inputText: "157.97"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: ".*Sample Nobody.*"
+    timeout: 10000
+- assertVisible: ".*Sample Friend.*"
+- assertVisible:
+    text: ".*Between your accounts.*"
+- tapOn: "FNB"
+- extendedWaitUntil:
+    notVisible: ".*Sample Friend.*"
+    timeout: 10000
+- tapOn: ".*Sample Nobody.*"
+- extendedWaitUntil:
+    visible: "Moved from your Capitec account, so it isn't counted as income.*"
+    timeout: 10000
+- tapOn: "Done"
+- tapOn: "Subscriptions"
+- scrollUntilVisible:
+    element: ".*Also paid from Capitec. Need both[?].*"
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "FNB · Nov → Nov 2026"
+- tapOn: "Delete Capitec · Sep → Nov 2026 statement"
+- tapOn: "Delete statement"
+- extendedWaitUntil:
+    notVisible: "Capitec · Sep → Nov 2026"
+    timeout: 10000
+- assertVisible: "FNB · Nov → Nov 2026"

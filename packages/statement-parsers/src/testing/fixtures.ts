@@ -13,6 +13,8 @@ export const FIXTURES = {
   password: "capitec-password.fake.pdf",
   totalsMismatch: "capitec-totals-mismatch.fake.pdf",
   fnb: "fnb-1-month.fake.pdf",
+  /** The same month plus R157.97 in on 30 Nov, which threeMonth pays out that day. */
+  fnbOwnTransfer: "fnb-own-transfer.fake.pdf",
   otherBank: "other-bank.fake.pdf",
   scanned: "scanned-image.fake.pdf",
 } as const;

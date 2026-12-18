@@ -16,6 +16,8 @@ appId: za.co.checkzy.app
 - tapOn: "Skip for now"
 - tapOn: "Import statement"
 - tapOn: "Browse files"
+- scrollUntilVisible:
+    element: "capitec-3-month.fake.pdf"
 - tapOn: "capitec-3-month.fake.pdf"
 - extendedWaitUntil:
     visible: "Sharp, all imported."

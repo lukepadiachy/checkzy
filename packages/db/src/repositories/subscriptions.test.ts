@@ -63,8 +63,8 @@ describe("charge history", () => {
     const charges = await chargeHistory.chargesSince("2026-01-01");
 
     expect(charges).toEqual([
-      { id: "t2", date: "2026-10-01", description: "VIRGIN ACTIVE DEBIT ORDER", amount: { cents: -62_900 }, categoryId: null, merchantKey: "virgin" },
-      { id: "t1", date: "2026-11-01", description: "VIRGIN ACTIVE DEBIT ORDER", amount: { cents: -68_900 }, categoryId: "medical-health", merchantKey: "virgin" },
+      { id: "t2", date: "2026-10-01", description: "VIRGIN ACTIVE DEBIT ORDER", amount: { cents: -62_900 }, categoryId: null, merchantKey: "virgin", accountId: null },
+      { id: "t1", date: "2026-11-01", description: "VIRGIN ACTIVE DEBIT ORDER", amount: { cents: -68_900 }, categoryId: "medical-health", merchantKey: "virgin", accountId: null },
     ]);
   });
 

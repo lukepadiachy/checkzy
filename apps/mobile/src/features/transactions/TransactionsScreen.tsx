@@ -2,16 +2,18 @@ import { parseTransactionSearch, type TransactionFilter } from "@checkzy/core";
 import { ScreenHeader, SearchField } from "@checkzy/ui";
 import { getRouteApi, Outlet, useNavigate } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
+import { useAccountNames } from "../accounts/accounts";
+import { AccountChips } from "./AccountChips";
 import { FilterChips } from "./FilterChips";
 import { TransactionList, type EmptyReason } from "./TransactionList";
-import { toCategoryFilter, validateTransactionsSearch } from "./transactions-search";
+import { toCategoryFilter, validateTransactionsSearch, type TransactionsSearch } from "./transactions-search";
 
 const route = getRouteApi("/transactions");
 
 function emptyReason(filter: TransactionFilter): EmptyReason {
   if (filter.search.kind !== "none") return "no-matches";
   if (filter.category.kind === "needs-category") return "all-categorised";
-  return filter.category.kind === "all" ? "no-transactions" : "no-matches";
+  return filter.category.kind === "all" && filter.accountId === undefined ? "no-transactions" : "no-matches";
 }
 
 /**
@@ -22,14 +24,26 @@ export function TransactionsScreen() {
   const navigate = useNavigate();
   // TanStack Router's hook types resolve to `any` in this setup (TS 6), so re-validate.
   const search: unknown = route.useSearch();
-  const chip = validateTransactionsSearch(typeof search === "object" && search !== null ? { ...search } : {}).filter;
+  const params = validateTransactionsSearch(typeof search === "object" && search !== null ? { ...search } : {});
+  const chip = params.filter;
+  const accounts = useAccountNames();
+  // Also drops an account whose last statement was deleted.
+  const account = accounts.several ? accounts.list.find(({ id }) => id === params.account)?.id : undefined;
   const [query, setQuery] = useState("");
   // Typing stays responsive on slow phones; the database search follows a moment later.
   const deferredQuery = useDeferredValue(query);
-  const filter: TransactionFilter = { category: toCategoryFilter(chip), search: parseTransactionSearch(deferredQuery) };
+  const filter: TransactionFilter = {
+    category: toCategoryFilter(chip),
+    search: parseTransactionSearch(deferredQuery),
+    ...(account === undefined ? {} : { accountId: account }),
+  };
 
-  function selectChip(next: string | undefined) {
-    void navigate({ to: "/transactions", search: next === undefined ? {} : { filter: next }, replace: true });
+  function select(next: { filter: string | undefined; account: string | undefined }) {
+    const search: TransactionsSearch = {
+      ...(next.filter === undefined ? {} : { filter: next.filter }),
+      ...(next.account === undefined ? {} : { account: next.account }),
+    };
+    void navigate({ to: "/transactions", search, replace: true });
   }
 
   return (
@@ -44,7 +58,20 @@ export function TransactionsScreen() {
             window.scrollTo({ top: 0 });
           }}
         />
-        <FilterChips selected={chip} onSelect={selectChip} />
+        <AccountChips
+          accounts={accounts}
+          selected={account}
+          onSelect={(next) => {
+            select({ filter: chip, account: next });
+          }}
+        />
+        <FilterChips
+          selected={chip}
+          account={account}
+          onSelect={(next) => {
+            select({ filter: next, account });
+          }}
+        />
         <TransactionList filter={filter} emptyReason={emptyReason(filter)} />
       </div>
       <Outlet />

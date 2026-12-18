@@ -72,8 +72,8 @@ export function labelChip(item: Subscription): { text: string; tone: "danger" | 
   }
 }
 
-/** The grey line under a row's name (design 14). */
-export function rowSubtitle(item: Subscription): string {
+/** The grey line under a row's name (design 14). `alsoPaidFrom`: names of the other accounts paying this merchant. */
+export function rowSubtitle(item: Subscription, alsoPaidFrom: readonly string[] = []): string {
   if (item.status !== "active") {
     return `${item.status === "cancelled" ? "Cancelled" : "Ignored"} · last charged ${formatDayMonth(item.lastCharged)}`;
   }
@@ -85,6 +85,7 @@ export function rowSubtitle(item: Subscription): string {
       return rise === null ? kindLabel(item) : `Up from ${formatRand(rise.fromCents)} in ${monthName(rise.on)}${kind}`;
     }
     case "possible-duplicate":
+      if (item.chargesPerPeriod === 1) return `Also paid from ${alsoPaidFrom.join(" and ") || "another account"}. Need both?`;
       return `${String(item.chargesPerPeriod)} charges of ${formatRand(item.chargeAmount.cents)} on ${formatDayMonth(item.lastCharged)}. Two accounts?`;
     case "new":
       return `First charged on ${formatDayMonth(first?.date ?? item.lastCharged)}`;

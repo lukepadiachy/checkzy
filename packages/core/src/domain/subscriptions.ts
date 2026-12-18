@@ -1,3 +1,4 @@
+import type { AccountId } from "./account";
 import { addDays, parseIsoDate } from "./calendar";
 import { money, type Money } from "./money";
 import { expectedDate, nextChargeOnOrAfter, type Cadence, type RecurringSeries } from "./recurring";
@@ -33,6 +34,8 @@ export interface Subscription {
   readonly status: SubscriptionStatus;
   readonly reminder: boolean;
   readonly label: AttentionLabel | null;
+  /** The user's other accounts that also pay this merchant right now (a possible duplicate). */
+  readonly alsoPaidFrom: readonly AccountId[];
   /** One charge at the latest price. */
   readonly chargeAmount: Money;
   /** Charges per period at the latest occurrence (2 for a possible duplicate). */
@@ -81,10 +84,10 @@ export function yearlyCost(cents: number, cadence: Cadence): number {
 }
 
 /** The row's label, highest priority first; null for a quiet subscription. */
-export function attentionLabel(series: RecurringSeries): AttentionLabel | null {
+export function attentionLabel(series: RecurringSeries, alsoPaidFrom: readonly AccountId[] = []): AttentionLabel | null {
   const { flags } = series;
   if (flags.wentUp !== null) return "went-up";
-  if (flags.possibleDuplicate) return "possible-duplicate";
+  if (flags.possibleDuplicate || alsoPaidFrom.length > 0) return "possible-duplicate";
   if (flags.isNew) return "new";
   if (flags.checkIt) return "check-it";
   return null;
@@ -106,6 +109,7 @@ export function toSubscription(
     status: state.status,
     reminder: state.reminder,
     label: attentionLabel(series),
+    alsoPaidFrom: [],
     chargeAmount: money(latest.amountCents),
     chargesPerPeriod: latest.chargeIds.length,
     monthly: money(monthlyEquivalent(perPeriod, series.cadence)),
@@ -113,6 +117,21 @@ export function toSubscription(
     lastCharged: latest.date,
     nextCharge: nextChargeOnOrAfter(series, today),
   };
+}
+
+function isLive(item: Subscription): boolean {
+  return item.status === "active" && !item.series.lapsed;
+}
+
+/** Marks merchants two or more accounts are paying; one the user cancelled, or that stopped, no longer counts. */
+export function flagPaidFromTwoAccounts(subscriptions: readonly Subscription[]): Subscription[] {
+  return subscriptions.map((item) => {
+    if (!isLive(item)) return item;
+    const alsoPaidFrom = subscriptions
+      .filter((other) => isLive(other) && other.series.merchantKey === item.series.merchantKey && other.id !== item.id)
+      .flatMap((other) => other.series.accountId ?? []);
+    return alsoPaidFrom.length === 0 ? item : { ...item, alsoPaidFrom, label: attentionLabel(item.series, alsoPaidFrom) };
+  });
 }
 
 function byLabelThenName(a: Subscription, b: Subscription): number {
@@ -129,17 +148,22 @@ function sumCents(items: readonly Subscription[], pick: (item: Subscription) => 
 }
 
 function biggestShare(active: readonly Subscription[], totalCents: number): SubscriptionOverview["biggest"] {
-  if (active.length <= BIGGEST_COUNT || totalCents === 0) return null;
-  const top = [...active].sort((a, b) => b.monthly.cents - a.monthly.cents || a.name.localeCompare(b.name)).slice(0, BIGGEST_COUNT);
+  // One line per merchant, so one paid from two accounts is named once.
+  const merchants = new Map<string, { readonly name: string; readonly cents: number }>();
+  for (const { series, name, monthly } of active) {
+    merchants.set(series.merchantKey, { name, cents: (merchants.get(series.merchantKey)?.cents ?? 0) + monthly.cents });
+  }
+  if (merchants.size <= BIGGEST_COUNT || totalCents === 0) return null;
+  const top = [...merchants.values()].sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name)).slice(0, BIGGEST_COUNT);
   return {
     names: top.map((item) => item.name),
-    sharePercent: Math.round((sumCents(top, (item) => item.monthly) * PERCENT) / totalCents),
+    sharePercent: Math.round((top.reduce((total, item) => total + item.cents, 0) * PERCENT) / totalCents),
   };
 }
 
 /** Builds the Subscriptions screen: lapsed series drop out unless the user cancelled or ignored them. */
 export function subscriptionOverview(subscriptions: readonly Subscription[]): SubscriptionOverview {
-  const live = subscriptions.filter((item) => item.status === "active" && !item.series.lapsed);
+  const live = subscriptions.filter(isLive);
   const inactive = subscriptions.filter((item) => item.status !== "active").sort((a, b) => a.name.localeCompare(b.name));
   const monthlyTotal = sumCents(live, (item) => item.monthly);
   return {

@@ -5,10 +5,12 @@ import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useState } from "react";
 import { useContainer } from "../../app/container-context";
 import { useTimeToReady } from "../../app/perf-log";
+import { useAccountNames } from "../accounts/accounts";
 import { CategoryLabel } from "./CategoryLabel";
 import { displayName } from "./display-name";
 import { formatDay } from "./format-day";
-import { useRecurringIds, useTransactionPages } from "./queries";
+import { OwnTransferBadge } from "./OwnTransferBadge";
+import { useOwnTransfers, useRecurringIds, useTransactionPages } from "./queries";
 import { RecurringBadge } from "./RecurringBadge";
 import { TransactionRowTile } from "./TransactionRowTile";
 
@@ -128,6 +130,8 @@ function VirtualRows({ items, hasMore, loadingMore, loadMore }: VirtualRowsProps
   // Keyed by the loaded rows, so it changes once per page rather than on every scroll frame.
   const loadedIds = items.flatMap((item) => (item.kind === "transaction" ? [item.transaction.id] : []));
   const recurring = useRecurringIds(loadedIds).data;
+  const ownTransfers = useOwnTransfers().data;
+  const accounts = useAccountNames();
   const today = clock.now();
 
   return (
@@ -151,6 +155,8 @@ function VirtualRows({ items, hasMore, loadingMore, loadMore }: VirtualRowsProps
                   item={item}
                   title={displayName(item.transaction.description, merchants)}
                   recurring={recurring?.has(item.transaction.id) ?? false}
+                  ownTransfer={ownTransfers?.has(item.transaction.id) ?? false}
+                  account={accounts.several ? accounts.nameOfStatement(item.transaction.statementId) : null}
                 />
               )}
             </div>
@@ -184,10 +190,13 @@ type RowProps = {
   item: Extract<TransactionListItem, { kind: "transaction" }>;
   title: string;
   recurring: boolean;
+  ownTransfer: boolean;
+  /** The account it came from; null when there is only one. */
+  account: string | null;
 };
 
 /** One row of a day's card: the day's first row rounds the top, its last the bottom; inset dividers between. */
-function TransactionRow({ item, title, recurring }: RowProps) {
+function TransactionRow({ item, title, recurring, ownTransfer, account }: RowProps) {
   const { transaction, firstOfDay, lastOfDay } = item;
   return (
     <div
@@ -204,7 +213,9 @@ function TransactionRow({ item, title, recurring }: RowProps) {
         subtitle={
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
             <CategoryLabel categoryId={transaction.categoryId} />
+            {account === null ? null : <span>· {account}</span>}
             {recurring ? <RecurringBadge /> : null}
+            {ownTransfer ? <OwnTransferBadge /> : null}
           </span>
         }
         trailing={<Amount cents={transaction.amount.cents} />}
